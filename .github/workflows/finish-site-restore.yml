@@ -1,0 +1,30 @@
+name: Finish site restore
+on:
+  workflow_dispatch:
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move images and remove stray root files
+        run: |
+          set -euo pipefail
+          mkdir -p images
+          if [ ! -f images/logo.jpg ]; then
+            cp logo.jpg images/logo.jpg
+          fi
+          if [ ! -f images/headshot.jpg ]; then
+            cp headshot.jpg images/headshot.jpg
+          fi
+          rm -f OPEN.txt POSTING_STEPS.md contact.js guide.js main.js styles.css thanks.html \
+            "index (1).html" "index (2).html" "index (3).html" "index (4).html" "index (5).html" "index (6).html" \
+            logo.jpg headshot.jpg \
+            .github/workflows/finish-site-restore.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status
+          git commit -m "Move images into images/ and remove stray root files"
+          git push
