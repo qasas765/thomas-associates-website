@@ -1111,3 +1111,315 @@ h3 { font-family: var(--font); font-weight: 650; font-size: 1.08rem; letter-spac
 @media (min-width: 52rem) {
   .sm-feature { grid-template-columns: 1.1fr 1fr; gap: 2.5rem; }
 }
+
+/* ---- Spacing polish: consistent scale, more room around lists and sections ---- */
+:root {
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.75rem;
+  --measure: 70ch;
+}
+
+.wrap {
+  width: min(100% - 2.5rem, var(--max));
+}
+
+.header-inner {
+  width: min(100% - 2rem, var(--max));
+}
+
+body {
+  line-height: 1.65;
+}
+
+p {
+  margin: 0 0 1.15rem;
+}
+
+h2 {
+  margin: 0 0 0.9rem;
+  line-height: 1.2;
+}
+
+h3 {
+  margin: 0 0 0.55rem;
+  line-height: 1.25;
+}
+
+.prose,
+.guide-static {
+  max-width: var(--measure);
+}
+
+.prose h2 + *,
+.guide-static h2 + *,
+.guide-static h3 + * {
+  margin-top: 0;
+}
+
+.prose h2:not(:first-child),
+.prose h3:not(:first-child) {
+  margin-top: 2.5rem;
+}
+
+.section {
+  padding: 3.5rem 0;
+}
+
+.section h2 {
+  margin-bottom: 0.85rem;
+}
+
+.page-hero {
+  padding: 3rem 0 2.75rem;
+}
+
+.page-hero p {
+  line-height: 1.65;
+  margin-bottom: 1.15rem;
+}
+
+.id-band,
+.cta-band {
+  padding: 3rem 0;
+}
+
+.card {
+  padding: 1.85rem 1.75rem;
+}
+
+.card-grid,
+.service-list {
+  gap: 1.5rem;
+  margin-top: 1.75rem;
+}
+
+.split {
+  gap: 2.25rem;
+}
+
+.stack-actions,
+.hero-actions {
+  gap: 0.9rem;
+  margin-top: 0.35rem;
+}
+
+.prose ul,
+.prose ol,
+.guide-static ol,
+.guide-static ul,
+.step-points {
+  margin: 0 0 1.5rem;
+  padding-left: 1.4rem;
+  line-height: 1.65;
+}
+
+.prose li + li,
+.guide-static li + li,
+.step-points li + li {
+  margin-top: 0.75rem;
+}
+
+.service-block {
+  padding: 2.15rem 0;
+}
+
+.service-block h2 {
+  margin-bottom: 0.7rem;
+}
+
+.guide-card {
+  padding: 1.5rem 1.4rem;
+}
+
+.guide-static {
+  margin-top: 2.5rem;
+}
+
+.guide-static h3 {
+  margin-top: 2.15rem;
+  margin-bottom: 0.7rem;
+}
+
+.guide-static h3:first-of-type {
+  margin-top: 0.5rem;
+}
+
+.form-card {
+  padding: 1.5rem;
+}
+
+.form-row {
+  margin-bottom: 1.15rem;
+}
+
+.site-footer {
+  padding: 2.6rem 0 2.8rem;
+}
+
+.footer-grid {
+  gap: 1.75rem;
+}
+
+.cred-list li {
+  padding: 1.4rem 0;
+}
+
+/* Two-column or aired-out lists (about, official sources, short support lists) */
+.split-list {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem 1.75rem;
+}
+
+.split-list li {
+  margin: 0;
+  padding: 0.85rem 1rem 0.85rem 1.05rem;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: 0.5rem;
+  line-height: 1.55;
+  color: var(--slate-700);
+}
+
+.split-list a {
+  font-weight: 600;
+}
+
+/* Safety Management: short cards instead of one long bullet list */
+.cover-grid {
+  display: grid;
+  gap: 1rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.cover-card {
+  margin: 0;
+  padding: 1.05rem 1.1rem 1rem;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: 0.5rem;
+}
+
+.cover-card h4 {
+  font-family: var(--font);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--navy);
+  margin: 0 0 0.55rem;
+}
+
+.cover-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.cover-card li {
+  margin: 0;
+  padding: 0;
+  color: var(--slate-600);
+  line-height: 1.55;
+  font-size: 0.98rem;
+}
+
+.topic-cards {
+  list-style: none;
+  margin: 0.6rem 0 1.4rem;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+  grid-template-columns: 1fr;
+}
+
+.topic-cards li {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: 0.5rem;
+  font-weight: 600;
+  color: var(--navy);
+  line-height: 1.4;
+}
+
+.sm-steps {
+  margin: 0 0 1.5rem;
+  padding-left: 1.35rem;
+  display: grid;
+  gap: 0.85rem;
+  line-height: 1.6;
+}
+
+.sm-feature {
+  align-items: start;
+}
+
+.sm-feature .card h3 {
+  margin-bottom: 0.35rem;
+}
+
+.fine-note {
+  margin-top: 0.35rem;
+}
+
+@media (min-width: 40rem) {
+  .split-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .topic-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 52rem) {
+  .section {
+    padding: 5.75rem 0;
+  }
+
+  .page-hero {
+    padding: 3.5rem 0 3.25rem;
+  }
+
+  .form-card {
+    padding: 2rem 1.85rem;
+  }
+
+  .cover-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.1rem;
+  }
+
+  .sm-feature {
+    grid-template-columns: 1.05fr 1fr;
+    gap: 3rem;
+  }
+}
+
+.sm-intro {
+  max-width: var(--measure);
+  margin-bottom: 2.25rem;
+}
+
+.sm-covers h3 {
+  margin: 0 0 0.9rem;
+}
+
+.sm-covers .cover-grid {
+  margin-top: 0;
+}
+
+.sm-covers .fine-note {
+  margin-top: 0.25rem;
+}
