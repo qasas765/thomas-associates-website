@@ -63,12 +63,15 @@
         </div>
         <div class="form-card">
           <p id="intent-note" class="note" hidden>The lesson sent you here with a topic selected. Change it if that is not what you need.</p>
-          <form id="contact-form" action="https://formsubmit.co/darrell.thomas1962@icloud.com" method="POST">
-            <input type="hidden" name="_subject" value="New inquiry from the Thomas Associates LLC website">
-            <input type="hidden" name="_captcha" value="false">
-            <input type="hidden" name="_template" value="table">
-            <input type="hidden" name="_next" value="https://thomasassociatesllc.com/contact/thanks.html">
-            <input type="text" name="_honeypot" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <form id="contact-form" action="https://api.web3forms.com/submit" method="POST">
+            <input type="hidden" name="access_key" value="60d30626-3213-429a-abdd-1ac0f5467a29">
+            <input type="hidden" name="subject" value="New inquiry from the Thomas Associates LLC website">
+            <input type="hidden" name="from_name" value="Thomas Associates LLC website">
+            <input type="hidden" name="redirect" value="https://thomasassociatesllc.com/contact/thanks.html">
+            <div class="honeypot" aria-hidden="true">
+              <label for="botcheck">Leave this blank</label>
+              <input type="checkbox" name="botcheck" id="botcheck" tabindex="-1" autocomplete="off">
+            </div>
             <div class="form-row">
               <label for="name">Name</label>
               <input type="text" id="name" name="name" autocomplete="name" required>
