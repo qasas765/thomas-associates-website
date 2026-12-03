@@ -1,4 +1,0 @@
-Thomas Associates LLC website
-
-To preview: unzip this folder, open index.html in a browser. (The contact form only works once the site is live on thomasassociatesllc.com.)
-To publish: see POSTING_STEPS.md.
