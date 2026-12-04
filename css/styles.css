@@ -1459,3 +1459,87 @@ h3 {
   line-height: 1.6;
   font-size: 0.98rem;
 }
+
+/* ---- About page: career highlights and roles ---- */
+@media (min-width: 720px) {
+  .about-grid {
+    grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+    gap: 2.5rem 3rem;
+    align-items: start;
+  }
+}
+
+.about-follow {
+  margin-top: 3.25rem;
+}
+
+.about-follow > h2 {
+  margin-bottom: 0.35rem;
+}
+
+.career-grid {
+  margin-top: 1.35rem;
+}
+
+.career-grid .card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 7rem;
+  padding: 1.6rem 1.5rem;
+}
+
+.career-grid .card h3 {
+  margin: 0;
+  font-size: 1.06rem;
+  line-height: 1.4;
+  color: var(--navy);
+}
+
+.career-grid .card p {
+  margin: 0.45rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.about-roles {
+  margin-top: 3.25rem;
+}
+
+.about-roles .card-grid {
+  margin-top: 1.35rem;
+}
+
+.about-roles .card h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.45;
+}
+
+.about-roles .card .path-kicker {
+  margin: 0 0 0.65rem;
+}
+
+.about-roles .card p:not(.path-kicker) {
+  margin: 0.65rem 0 0;
+}
+
+.about-cta {
+  margin-top: 3rem;
+}
+
+.about-cta p:last-child {
+  margin-bottom: 0;
+}
+
+@media (min-width: 720px) {
+  .career-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 960px) {
+  .career-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
