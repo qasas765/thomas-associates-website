@@ -1,0 +1,9 @@
+{
+  "name": "thomas-associates-website",
+  "version": "1.0.0",
+  "description": "Thomas Associates LLC - Government Contracting Consulting Services",
+  "private": true,
+  "dependencies": {
+    "@vercel/analytics": "^1.4.1"
+  }
+}
