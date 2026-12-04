@@ -41,9 +41,9 @@
     var headers = {
       "Content-Type": "application/json",
       "apikey": cfg.supabaseKey,
+      "Authorization": "Bearer " + cfg.supabaseKey,
       "Prefer": "return=minimal"
     };
-    if (cfg.supabaseKey.indexOf("eyJ") === 0) headers["Authorization"] = "Bearer " + cfg.supabaseKey;
 
     var timer = setTimeout(finish, 3000);      // never hold the visitor more than 3 seconds
     try {

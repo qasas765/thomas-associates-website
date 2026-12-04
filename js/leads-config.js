@@ -5,6 +5,6 @@
    The anon/publishable key is designed to be public; the table's security
    rules only allow it to ADD rows, never read, change, or delete them. */
 window.TA_LEADS = {
-  supabaseUrl: "",      // e.g. "https://abcdxyzcompany.supabase.co"
-  supabaseKey: ""       // the "anon" key or "publishable" key (NOT the service_role / secret key)
+  supabaseUrl: "https://sncyymvppmmtmyjivcqu.supabase.co", // e.g. "https://abcdxyzcompany.supabase.co"
+  supabaseKey: "sb_publishable_GKcciWTOkjJ-8JldHPZwaQ_yfcfB7A7" // the "anon" key or "publishable" key (NOT the service_role / secret key)
 };
