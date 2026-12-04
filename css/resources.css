@@ -1,0 +1,352 @@
+/* Resources / Insights section: articles, the free checklist, and the small
+   download callouts on the home and Safety pages. Uses the site's own colors. */
+
+.article-meta {
+  margin: 1rem 0 0;
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+
+.article-layout {
+  display: grid;
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.prose.article {
+  max-width: 44rem;
+}
+
+.prose.article .lead {
+  font-size: 1.18rem;
+  line-height: 1.6;
+  color: var(--slate-700);
+}
+
+.prose.article h2 {
+  font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+  margin: 2.6rem 0 0.9rem;
+}
+
+.prose.article p,
+.prose.article li {
+  line-height: 1.75;
+}
+
+.prose.article ul,
+.prose.article ol {
+  padding-left: 1.3rem;
+  margin: 0 0 1.25rem;
+}
+
+.prose.article li + li {
+  margin-top: 0.7rem;
+}
+
+.prose.article a {
+  font-weight: 600;
+}
+
+.toc {
+  margin: 1.75rem 0 0.5rem;
+  padding: 1.25rem 1.4rem 1.2rem;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-left: 4px solid var(--gold);
+  border-radius: 0.5rem;
+}
+
+.toc-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--navy);
+}
+
+.toc ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  columns: 1;
+}
+
+.toc li {
+  margin: 0 0 0.35rem;
+}
+
+.prose.article ul.source-list {
+  list-style: none;
+  padding-left: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.prose.article ul.source-list li + li {
+  margin-top: 0;
+}
+
+.article .fine-note {
+  margin-top: 1.5rem;
+}
+
+.article-side {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.side-card {
+  padding: 1.5rem 1.4rem 1.3rem;
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-top: 4px solid var(--gold);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.side-card h3 {
+  font-size: 1.2rem;
+  margin: 0 0 0.6rem;
+}
+
+.side-card p {
+  color: var(--slate-600);
+  font-size: 0.98rem;
+}
+
+.side-card p:last-child {
+  margin-bottom: 0;
+}
+
+.side-card-quiet {
+  background: var(--slate-50);
+  border-top-color: var(--navy);
+  box-shadow: none;
+}
+
+.cta-strip {
+  display: grid;
+  gap: 1.25rem;
+  padding: 2rem 1.75rem;
+  background: linear-gradient(135deg, var(--navy), var(--navy-mid));
+  border-radius: var(--radius);
+  color: var(--white);
+}
+
+.cta-strip h2 {
+  color: var(--white);
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  margin: 0 0 0.5rem;
+}
+
+.cta-strip p {
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0;
+}
+
+.cta-strip .stack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cta-strip .btn-ghost {
+  background: transparent;
+  color: var(--white);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.cta-strip .btn-ghost:hover {
+  color: var(--navy);
+  background: var(--white);
+}
+
+/* Resources index */
+.resource-grid {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.resource-card {
+  padding: 1.75rem 1.6rem 1.5rem;
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.resource-card h3 {
+  font-family: var(--serif);
+  font-size: 1.4rem;
+  line-height: 1.25;
+  margin: 0 0 0.75rem;
+}
+
+.resource-card h3 a {
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.resource-card h3 a:hover {
+  color: var(--gold-deep);
+}
+
+.resource-card p {
+  color: var(--slate-600);
+}
+
+.resource-kind {
+  margin: 0 0 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-deep) !important;
+}
+
+.resource-meta {
+  font-size: 0.92rem;
+  color: var(--slate-500) !important;
+}
+
+/* Checklist landing page */
+.checklist-grid {
+  display: grid;
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.check-topics {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.check-topics li {
+  position: relative;
+  margin: 0;
+  padding-left: 2rem;
+  color: var(--slate-700);
+}
+
+.check-topics li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.32em;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid var(--gold-deep);
+  border-radius: 0.25rem;
+  background: var(--white);
+}
+
+#checklist-card {
+  padding: 1.75rem 1.5rem 1.5rem;
+  border-top: 4px solid var(--gold);
+}
+
+.form-title {
+  font-size: 1.6rem;
+  margin: 0 0 0.5rem;
+}
+
+.form-lead {
+  color: var(--slate-600);
+  margin: 0 0 1.4rem;
+}
+
+.form-fine {
+  margin: 1.1rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--slate-500);
+}
+
+.optional {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--slate-500);
+}
+
+#checklist-card .form-row {
+  margin-bottom: 1.1rem;
+}
+
+#checklist-result {
+  padding: 1.5rem 1.4rem 1.1rem;
+}
+
+#checklist-result p {
+  margin-bottom: 1.1rem;
+}
+
+/* Small callout used on the home and Safety pages */
+.mini-callout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1.6rem 1.6rem 1.4rem;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-left: 5px solid var(--gold);
+  border-radius: var(--radius);
+}
+
+.mini-callout h3 {
+  font-family: var(--serif);
+  font-size: 1.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.mini-callout p {
+  color: var(--slate-600);
+  margin: 0 0 0.5rem;
+}
+
+.mini-callout > p {
+  margin: 0;
+}
+
+@media (min-width: 52rem) {
+  .article-layout {
+    grid-template-columns: minmax(0, 44rem) minmax(16rem, 1fr);
+    gap: 3.5rem;
+  }
+
+  .article-side {
+    position: sticky;
+    top: calc(var(--header) + 1.5rem);
+  }
+
+  .toc ol {
+    columns: 2;
+    column-gap: 2rem;
+  }
+
+  .resource-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .checklist-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 3.5rem;
+  }
+
+  .cta-strip {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2rem;
+    padding: 2.25rem 2.5rem;
+  }
+
+  .mini-callout {
+    grid-template-columns: 1fr auto;
+    gap: 2rem;
+    padding: 1.75rem 2rem;
+  }
+}
