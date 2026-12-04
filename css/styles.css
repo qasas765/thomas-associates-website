@@ -1543,3 +1543,34 @@ h3 {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+.about-experience {
+  margin-top: 3.25rem;
+}
+
+.experience-list {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.35rem;
+  max-width: 52rem;
+}
+
+.experience-list .card {
+  padding: 1.65rem 1.7rem 1.55rem;
+}
+
+.experience-list .card h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.45;
+  color: var(--navy);
+}
+
+.experience-list .card .path-kicker {
+  margin: 0 0 0.55rem;
+}
+
+.experience-list .card p:not(.path-kicker) {
+  margin: 0.55rem 0 0;
+  line-height: 1.65;
+}
