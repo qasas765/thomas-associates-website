@@ -141,6 +141,9 @@ h3.sec { margin: 1.3rem 0 0.4rem; padding-bottom: 0.3rem; border-bottom: 2px sol
 .item { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem 1rem; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid var(--s200); }
 .item-text { margin: 0; }
 .item .n { color: var(--s500); font-weight: 600; margin-right: 0.2rem; }
+.item-ref { display: block; margin-top: 0.15rem; font-size: 0.78rem; line-height: 1.35; font-weight: 500; color: var(--s500); }
+.item-ref-lbl { font-weight: 700; letter-spacing: 0.02em; }
+.ref-note { margin: -0.3rem 0 0.8rem; }
 .seg { display: inline-flex; border: 1px solid var(--s300); border-radius: 0.65rem; overflow: hidden; }
 .seg label { display: block; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -217,6 +220,8 @@ table.matrix td { padding: 0.3rem; border-top: 1px solid var(--s200); }
 .sb-line.sig b { min-height: 0.45in; }
 .sb-line.sig img { max-height: 0.45in; }
 .sheet-refs { font-size: 10pt; margin-top: 0.08in; }
+.it-ref { font-size: 9pt; line-height: 1.25; color: #333; margin-top: 0.02in; }
+.sheet-edition { font-size: 8.5pt; color: #333; margin: 0.05in 0 0; }
 .sheet-refs ul { margin: 0.02in 0 0; padding-left: 0.2in; columns: 2; column-gap: 0.25in; }
 .sheet-foot { border-top: 1px solid #000; margin-top: 0.1in; padding-top: 0.04in; font-size: 9pt; color: #333; }
 

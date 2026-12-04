@@ -109,9 +109,11 @@
   function prog(id) { return byId(LIB.TRAINING, id); }
   function items(t) {
     var out = [];
-    t.groups.forEach(function (g, gi) { g.items.forEach(function (text, ii) { out.push({ id: "g" + gi + "i" + ii, section: g.section, text: text }); }); });
+    t.groups.forEach(function (g, gi) { g.items.forEach(function (text, ii) { out.push({ id: "g" + gi + "i" + ii, section: g.section, text: text, ref: (g.refs && g.refs[ii]) || "" }); }); });
     return out;
   }
+  function refTag(ref) { return ref ? '<span class="item-ref"><span class="item-ref-lbl">Ref:</span> ' + esc(ref) + "</span>" : ""; }
+  var REF_NOTE = "Each line cites the federal OSHA rule (29 CFR) or consensus standard it comes from. NFPA, ANSI, and ASME paragraph numbers follow the editions in common use (NFPA 70E-2024), and lines marked best practice have no specific standard. Confirm state-plan, local, and customer requirements.";
   function companyName(c) { return c && c.name ? c.name : "Your Company"; }
   function siteName(c, id) { var s = byId(c.sites, id); return s ? s.name : ""; }
 
@@ -407,7 +409,7 @@
     var its = items(t), last = "";
     var rows = its.map(function (it, i) {
       var head = it.section !== last ? '<h3 class="sec">' + esc(it.section) + "</h3>" : ""; last = it.section;
-      return head + '<div class="item" data-item="' + it.id + '"><p class="item-text"><span class="n">' + (i + 1) + ".</span> " + esc(it.text) + '</p><div class="seg" role="radiogroup" aria-label="Result">' +
+      return head + '<div class="item" data-item="' + it.id + '"><p class="item-text"><span class="n">' + (i + 1) + ".</span> " + esc(it.text) + refTag(it.ref) + '</p><div class="seg" role="radiogroup" aria-label="Result">' +
         ["pass", "fail", "na"].map(function (v) {
           return '<label class="seg-' + v + '"><input type="radio" name="r_' + it.id + '" value="' + v + '"><span>' + (v === "na" ? "N/A" : v === "pass" ? "Pass" : "Fail") + "</span></label>";
         }).join("") + '</div><textarea class="fail-note" name="n_' + it.id + '" rows="2" placeholder="What failed, and what should happen next"></textarea></div>';
@@ -417,7 +419,7 @@
     if (t.equipType) {
       equipField = "<label>" + esc(t.equipType) + (eq.length ? '<select name="equipmentId"><option value="">Select</option>' + eq.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + (e.serial ? " (" + esc(e.serial) + ")" : "") + "</option>"; }).join("") + "</select>" : '<input name="equipmentText" placeholder="ID or location">') + "</label>";
     }
-    return '<p class="eyebrow">' + t.code + " · " + freqLabel(t.freq) + "</p><h1>" + esc(t.title) + '</h1><p class="muted">' + esc(t.intro) + "</p>" +
+    return '<p class="eyebrow">' + t.code + " · " + freqLabel(t.freq) + "</p><h1>" + esc(t.title) + '</h1><p class="muted">' + esc(t.intro) + '</p><p class="fine ref-note">' + esc(REF_NOTE) + "</p>" +
       '<form class="panel insp-form" data-form="inspection" data-tid="' + t.id + '">' + people +
       '<div class="grid-form"><label>Date<input type="date" name="date" value="' + today() + '" required></label>' +
       '<label>Site<select name="siteId">' + siteOptions(c) + "</select></label>" + equipField +
@@ -476,7 +478,7 @@
     var rows = its.map(function (it, i) {
       var head = it.section !== last ? '<tr class="sec"><td colspan="5">' + esc(it.section) + "</td></tr>" : ""; last = it.section;
       var v = res[it.id] || "";
-      return head + '<tr><td class="c-n">' + (i + 1) + "</td><td>" + esc(it.text) + (notes[it.id] ? '<div class="it-note">Note: ' + esc(notes[it.id]) + "</div>" : "") + '</td><td class="c-x">' + (v === "pass" ? "X" : "") + '</td><td class="c-x">' + (v === "fail" ? "X" : "") + '</td><td class="c-x">' + (v === "na" ? "X" : "") + "</td></tr>";
+      return head + '<tr><td class="c-n">' + (i + 1) + "</td><td>" + esc(it.text) + (it.ref ? '<div class="it-ref">Ref: ' + esc(it.ref) + "</div>" : "") + (notes[it.id] ? '<div class="it-note">Note: ' + esc(notes[it.id]) + "</div>" : "") + '</td><td class="c-x">' + (v === "pass" ? "X" : "") + '</td><td class="c-x">' + (v === "fail" ? "X" : "") + '</td><td class="c-x">' + (v === "na" ? "X" : "") + "</td></tr>";
     }).join("");
     var jsa = "";
     if (t.kind === "jsa") {
@@ -492,7 +494,7 @@
       '<table class="sheet-table"><thead><tr><th class="c-n">#</th><th>Item</th><th class="c-x">Pass</th><th class="c-x">Fail</th><th class="c-x">N/A</th></tr></thead><tbody>' + rows + "</tbody></table>" + jsa +
       '<div class="sheet-notes"><span>Notes / corrective actions</span><div class="notes-box">' + esc(r ? r.notes : "") + "</div></div>" +
       signBlock(r ? r.inspector : "", r ? r.inspectorSign : "", r ? r.date : "", r ? (r.managerName || "") : (c.safetyManager || ""), r ? r.managerSign : "", r ? r.managerDate : "", t.leftSign) +
-      '<div class="sheet-refs"><span>References</span><ul>' + t.refs.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" +
+      '<div class="sheet-refs"><span>References</span><ul>' + t.refs.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><p class="sheet-edition">' + esc(REF_NOTE) + "</p></div>" +
       sheetFoot(t.code) + "</article>";
   }
   function printBar(back, extra) {
