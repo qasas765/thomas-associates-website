@@ -1,3 +1,12 @@
+/* Visitor statistics (Vercel Web Analytics). Does nothing until Web Analytics
+   is switched on in the Vercel dashboard; cookie-free. */
+(function () {
+  if (document.querySelector('script[src="/_vercel/insights/script.js"]')) return;
+  var s = document.createElement("script");
+  s.defer = true;
+  s.src = "/_vercel/insights/script.js";
+  document.head.appendChild(s);
+})();
 (function () {
   var button = document.querySelector(".nav-toggle");
   var nav = document.getElementById("site-nav");
