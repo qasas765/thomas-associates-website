@@ -478,16 +478,105 @@
       return { ok: true, message: "Password updated." };
     });
   }
+  /* Hosted Supabase rejects DELETE on storage.objects from SQL. Files are
+     removed here with the signed-in session, which the bucket policies allow
+     for an admin or inspector of that company. */
+  function storageMissing(err) {
+    var msg = (err && (err.message || err.error)) || "";
+    return /not found|does not exist|No such/i.test(String(msg));
+  }
+  function listFolder(prefix) {
+    var files = [];
+    function page(folder, offset, depth) {
+      return api().storage.from("safety-files").list(folder, {
+        limit: 1000,
+        offset: offset,
+        sortBy: { column: "name", order: "asc" }
+      }).then(function (res) {
+        if (res.error) {
+          if (storageMissing(res.error)) return;
+          throw res.error;
+        }
+        var items = res.data || [];
+        var chain = Promise.resolve();
+        items.forEach(function (item) {
+          if (!item || !item.name) return;
+          var child = folder ? folder + "/" + item.name : item.name;
+          if (item.id == null && depth < 6) {
+            chain = chain.then(function () { return page(child, 0, depth + 1); });
+          } else {
+            files.push(child);
+          }
+        });
+        return chain.then(function () {
+          if (items.length === 1000) return page(folder, offset + 1000, depth);
+        });
+      });
+    }
+    return page(prefix, 0, 0).then(function () { return files; });
+  }
+  function knownFilePaths(companyId) {
+    var company = null;
+    (state && state.companies || []).forEach(function (c) { if (c.id === companyId) company = c; });
+    var paths = [];
+    if (!company) return paths;
+    (company.photos || []).forEach(function (p) {
+      paths.push(p.storagePath || (companyId + "/photos/" + p.id + ".jpg"));
+    });
+    (company.chemicals || []).forEach(function (ch) {
+      if (ch.fileId) paths.push(companyId + "/sds/" + ch.fileId);
+    });
+    return paths;
+  }
+  function removeCompanyFiles(companyId) {
+    return listFolder(companyId).then(function (listed) {
+      var seen = {};
+      var paths = [];
+      listed.concat(knownFilePaths(companyId)).forEach(function (p) {
+        if (p && !seen[p]) { seen[p] = true; paths.push(p); }
+      });
+      var i = 0;
+      function next() {
+        if (i >= paths.length) return;
+        var batch = paths.slice(i, i + 100);
+        i += 100;
+        return api().storage.from("safety-files").remove(batch).then(function (res) {
+          if (res.error && !storageMissing(res.error)) throw res.error;
+          return next();
+        });
+      }
+      return next();
+    });
+  }
+  function soleCompanyIds() {
+    return api().from("companies").select("id, members(user_id)").then(function (res) {
+      if (res.error) throw res.error;
+      return (res.data || []).filter(function (row) {
+        var members = row.members || [];
+        return members.length === 1 && members[0].user_id === userId;
+      }).map(function (row) { return row.id; });
+    });
+  }
   function deleteAccount() {
-    return api().rpc("delete_my_account").then(function (res) {
+    return soleCompanyIds().then(function (ids) {
+      return ids.reduce(function (chain, id) {
+        return chain.then(function () { return removeCompanyFiles(id); });
+      }, Promise.resolve());
+    }).then(function () {
+      return api().rpc("delete_my_account");
+    }).then(function (res) {
       if (res.error) return { ok: false, message: res.error.message };
       if (res.data && res.data.status === "error") return { ok: false, message: res.data.message };
       var key = stateKey();
       return kvDel(key).then(function () { return signOut(); }).then(function () { return { ok: true }; });
+    }).catch(function (e) {
+      return { ok: false, message: (e && e.message) || "Could not delete the account." };
     });
   }
   function deleteCompany(id) {
-    return api().rpc("delete_company", { p_id: id }).then(function (res) {
+    return removeCompanyFiles(id).then(function () {
+      return api().rpc("delete_company", { p_id: id });
+    }).then(function (res) {
       if (res.error) return { ok: false, message: res.error.message };
       if (res.data && res.data.status === "error") return { ok: false, message: res.data.message };
       state.companies = state.companies.filter(function (c) { return c.id !== id; });
@@ -495,6 +584,8 @@
       persist(state);
       emit();
       return { ok: true };
+    }).catch(function (e) {
+      return { ok: false, message: (e && e.message) || "Could not delete the company." };
     });
   }
   function invite(companyId, addr, role) {

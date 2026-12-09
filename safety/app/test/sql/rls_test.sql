@@ -1,7 +1,10 @@
 -- Proves two companies cannot read each other, a viewer cannot write,
 -- a conflict keeps the server row, a new company has no rows, and
 -- deleting an account removes a company that had only that person.
--- Run as a superuser after 00_local_stub.sql and the migration.
+-- Run as a superuser after 00_local_stub.sql, the original migration, and
+-- 20261209180000_delete_without_storage_sql.sql.
+-- The SQL functions must not delete storage.objects. The app removes those
+-- files with the Storage API before it calls them.
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'a@example.com'),
@@ -154,9 +157,25 @@ begin
   select count(*) into n from safety.companies where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   if n <> 0 then raise exception 'sole-member company was not deleted'; end if;
   select count(*) into n from storage.objects where name like 'cccccccc%';
-  if n <> 0 then raise exception 'company file was not deleted'; end if;
+  if n <> 1 then raise exception 'SQL deletion touched storage.objects (found % rows)', n; end if;
   select count(*) into n from safety.companies where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   if n <> 1 then raise exception 'another company was deleted'; end if;
+end $$;
+
+-- Deleting a company leaves its storage row for the app to remove.
+insert into storage.objects (bucket_id, name)
+values ('safety-files', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/photos/keep-me.jpg');
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","email":"a@example.com","role":"authenticated"}', false);
+select safety.delete_company('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid);
+reset role;
+do $$
+declare n int;
+begin
+  select count(*) into n from safety.companies where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  if n <> 0 then raise exception 'delete_company left the company'; end if;
+  select count(*) into n from storage.objects where name like 'aaaaaaaa%';
+  if n <> 1 then raise exception 'delete_company touched storage.objects (found % rows)', n; end if;
 end $$;
 
 select 'rls-ok' as result;
