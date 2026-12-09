@@ -5,6 +5,6 @@
    Leave both empty and the page keeps working as a browser copy
    that does not create accounts. */
 window.SM_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://pnvqadnrmghtabilessc.supabase.co",
+  supabaseAnonKey: "sb_publishable_2W3InU5pvQROblvpArmGXw_cx9O83Ui"
 };
