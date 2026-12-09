@@ -280,3 +280,15 @@ h3.sec { margin: 1.6rem 0 0.55rem; }
   .app-main { padding: 1.25rem 0 2.75rem; }
   .panel, .hero-card { padding: 1.25rem 1.15rem; }
 }
+
+.sync-status { margin: 0; font-size: 0.85rem; color: var(--gold); font-weight: 600; }
+.photo-add { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.draft-photos, .photo-gallery { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.thumb { width: 4.5rem; height: 4.5rem; object-fit: cover; border-radius: 0.4rem; border: 1px solid var(--s300); background: var(--s100); }
+.photo-gallery { margin: 0.6rem 0 1rem; }
+.photo-gallery figure { margin: 0; }
+html.native-app .site-header,
+html.native-app .site-footer,
+html.native-app .back-link[href="../index.html"] { display: none; }
+html.native-app .app-bar { padding-top: env(safe-area-inset-top); }
+html.native-app body, html.native-app { background: var(--slate-50); }

@@ -1,6 +1,7 @@
 /* Safety Management by Thomas Associates LLC
-   Static, browser-only app. All records are saved in this browser
-   (localStorage, plus IndexedDB for SDS files). Nothing is sent to a server. */
+   With cloud settings filled in, each company is its own account and
+   records sync. With the settings empty, records stay in this browser
+   so the public site keeps working. A new company always starts empty. */
 (function () {
   "use strict";
 
@@ -20,53 +21,38 @@
       if (s && Array.isArray(s.companies)) {
         s.companies = s.companies.filter(function (c) { return !c.isExample; });
         if (!s.companies.some(function (c) { return c.id === s.activeId; })) s.activeId = null;
+        s.companies.forEach(function (c) { if (!Array.isArray(c.photos)) c.photos = []; });
         return s;
       }
     } catch (e) { /* ignore */ }
     return blank();
   }
-  var state = load();
+  var state = blank();
   function save() {
+    if (cloudOn()) return SM_STORE.persist(state);
     try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
     catch (e) { toast("This device's storage is full. Use a smaller logo, or export a backup and remove old records."); return false; }
   }
-
-  var dbp = null;
-  function db() {
-    if (!dbp) dbp = new Promise(function (res, rej) {
-      if (!window.indexedDB) { rej(new Error("no indexeddb")); return; }
-      var r = indexedDB.open("safetyManagementFiles", 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore("files"); };
-      r.onsuccess = function () { res(r.result); };
-      r.onerror = function () { rej(r.error); };
-    });
-    return dbp;
-  }
-  function fileOp(mode, fn) {
-    return db().then(function (d) {
-      return new Promise(function (res, rej) {
-        var tx = d.transaction("files", mode), st = tx.objectStore("files"), out = fn(st);
-        tx.oncomplete = function () { res(out && out.result !== undefined ? out.result : undefined); };
-        tx.onerror = function () { rej(tx.error); };
-      });
-    });
-  }
-  function putFile(id, obj) { return fileOp("readwrite", function (s) { s.put(obj, id); }); }
-  function getFile(id) { return fileOp("readonly", function (s) { return s.get(id); }); }
-  function delFile(id) { return fileOp("readwrite", function (s) { s.delete(id); }); }
-  function allFiles() {
-    return db().then(function (d) {
-      return new Promise(function (res) {
-        var out = [], tx = d.transaction("files", "readonly"), cur = tx.objectStore("files").openCursor();
-        cur.onsuccess = function () { var c = cur.result; if (c) { out.push({ id: c.key, file: c.value }); c.continue(); } };
-        tx.oncomplete = function () { res(out); };
-      });
-    }).catch(function () { return []; });
-  }
-  function clearFiles() { return fileOp("readwrite", function (s) { s.clear(); }).catch(function () {}); }
+  function putFile(id, obj) { return SM_STORE.putFile(id, obj); }
+  function getFile(id) { return SM_STORE.getFile(id); }
+  function delFile(id) { return SM_STORE.delFile(id); }
+  function allFiles() { return SM_STORE.allFiles(); }
+  function clearFiles() { return SM_STORE.clearFiles(); }
 
   /* ---------- helpers ---------- */
-  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
+  function cloudOn() { return !!(window.SM_STORE && SM_STORE.cloudOn()); }
+  function guardWrite() {
+    var c = co();
+    if (cloudOn() && c && c.role === "viewer") { toast("You have view-only access to this company."); return false; }
+    return true;
+  }
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -100,7 +86,8 @@
     return {
       id: uid(), createdAt: today(), isExample: false, name: "", logo: "", address: "", phone: "",
       safetyManager: "", smEmail: "", smPhone: "", notes: "", profiles: ["general"], intervals: {},
-      sites: [], people: [], equipment: [], chemicals: [], records: [], actions: [], incidents: []
+      sites: [], people: [], equipment: [], chemicals: [], records: [], actions: [], incidents: [], photos: [],
+      role: "admin"
     };
   }
   function hasProfile(c, item) {
@@ -167,16 +154,25 @@
     ["equipment", "Equipment"], ["chemicals", "Chemicals & SDS"], ["actions", "Actions"],
     ["incidents", "Incidents"], ["company", "Company"], ["backup", "Backup"]
   ];
-  var NAV_ALIAS = { inspect: "inspections", record: "inspections", blank: "inspections", "print-training": "training", "print-sds": "chemicals", "print-actions": "actions" };
+  var NAV_ALIAS = { inspect: "inspections", record: "inspections", blank: "inspections", incident: "incidents", "print-training": "training", "print-sds": "chemicals", "print-actions": "actions" };
   function renderShell(route) {
     var c = co(), cur = NAV_ALIAS[route] || route;
-    nav.hidden = !c || route === "start"; document.getElementById("app-bar-pad").hidden = !nav.hidden;
-    nav.innerHTML = c ? NAV.map(function (n) {
+    var signedIn = cloudOn() && SM_STORE.session();
+    nav.hidden = !c || route === "start" || route === "login" || route === "signup" || route === "reset" || route === "recovery";
+    document.getElementById("app-bar-pad").hidden = !nav.hidden;
+    var links = NAV.slice();
+    if (signedIn) links = links.concat([["account", "Account"]]);
+    if (signedIn && state.conflicts && state.conflicts.length) links = links.concat([["sync", "Sync"]]);
+    nav.innerHTML = c ? links.map(function (n) {
       return '<a href="#/' + n[0] + '"' + (cur === n[0] ? ' aria-current="page"' : "") + ">" + n[1] + "</a>";
     }).join("") : "";
-    switcher.innerHTML = '<option value="">Companies…</option>' + state.companies.map(function (x) {
-      return '<option value="' + x.id + '"' + (x.id === state.activeId && route !== "start" ? " selected" : "") + ">" + esc(x.name || "Unnamed company") + (x.isExample ? " (example)" : "") + "</option>";
+    switcher.hidden = !signedIn && cloudOn();
+    switcher.innerHTML = '<option value="">Companies…</option>' + (state.companies || []).map(function (x) {
+      return '<option value="' + x.id + '"' + (x.id === state.activeId && route !== "start" ? " selected" : "") + ">" + esc(x.name || "Unnamed company") + "</option>";
     }).join("") + '<option value="__new">+ Start with a new company</option><option value="__home">All companies</option>';
+    paintStatus();
+    var account = document.getElementById("account-link");
+    if (account) account.hidden = !signedIn;
   }
   switcher.addEventListener("change", function () {
     var v = switcher.value;
@@ -185,14 +181,26 @@
     if (v) { state.activeId = v; save(); go("#/dashboard"); }
   });
   function startNew() {
-    var c = newCompany(); state.companies.push(c); state.activeId = c.id; save(); go("#/setup/1");
+    if (cloudOn() && !SM_STORE.session()) return go("#/login");
+    var c = newCompany();
+    if (cloudOn()) { c._pendingCreate = true; c._ack = {}; c.role = "admin"; }
+    state.companies.push(c); state.activeId = c.id; save(); go("#/setup/1");
   }
 
   /* ---------- router ---------- */
   function render() {
     var parts = (location.hash || "#/start").replace(/^#\/?/, "").split("/");
-    var route = parts[0] || "start", c = co();
-    if (route !== "start" && !c) route = "start";
+    var route = parts[0] || "start";
+    var gate = authScreen(route);
+    if (gate) {
+      renderShell(route);
+      view.innerHTML = gate;
+      window.scrollTo(0, 0);
+      var h0 = view.querySelector("h1"); if (h0) document.title = h0.textContent + " | Safety Management";
+      return;
+    }
+    var c = co();
+    if (route !== "start" && route !== "account" && !c) route = "start";
     var key = location.hash, html;
     renderShell(route);
     switch (route) {
@@ -210,12 +218,18 @@
       case "actions": html = vActions(c); break;
       case "print-actions": html = vPrintActions(c); break;
       case "incidents": html = vIncidents(c); break;
+      case "incident": html = vIncident(c, byId(c.incidents, parts[1])); break;
       case "company": html = vCompany(c); break;
       case "backup": html = vBackup(c); break;
+      case "account": html = vAccount(); break;
+      case "sync": html = vSync(); break;
       default: html = vStart();
     }
     view.innerHTML = html;
     mountPads();
+    hydratePhotos();
+    if (route === "dashboard") scheduleReminders(c);
+    if (route === "company" && cloudOn() && c && c.role === "admin") loadTeam(c);
     window.scrollTo(0, render.lastKey === key ? ui.keepScroll : 0);
     ui.keepScroll = 0; render.lastKey = key;
     var h = view.querySelector("h1"); if (h) document.title = h.textContent + " | Safety Management";
@@ -246,7 +260,8 @@
       deviceNote();
   }
   function deviceNote() {
-    return '<aside class="device-note"><strong>Your data stays on this device.</strong> Records are saved only in this browser on this phone or computer. Nothing is sent to Thomas Associates or anyone else. Other people cannot see it, and clearing your browser data erases it. Use <a href="#/backup">Backup</a> to save a copy you can restore or move to another device.</aside>';
+    if (cloudOn()) return '<aside class="device-note"><strong>Saved for this company.</strong> Records sync to this company\'s account. With no signal, an inspection stays on this device and syncs when you are back online. Another company cannot see it.</aside>';
+    return '<aside class="device-note"><strong>Your data stays on this device.</strong> This copy is not connected to a company account yet. Records are saved only in this browser. Use <a href="#/backup">Backup</a> to keep a copy you can move.</aside>';
   }
 
   var STEPS = ["Company profile", "Type of work", "Sites", "Equipment", "Chemicals & SDS", "People & training", "Review"];
@@ -366,9 +381,11 @@
     return '<div class="co-head">' + logoHtml(c) + '<div><p class="eyebrow">Dashboard</p><h1>' + esc(companyName(c)) + '</h1><p class="muted">' + ph(c.address, "[Company Address]") + " · Safety manager: " + ph(c.safetyManager, "[Safety Manager]") + "</p></div></div>" +
       '<div class="kpis">' +
       card("#/actions", openA.length, "Open actions", pastA.length ? pastA.length + " past target date" : "None past target", pastA.length ? "bad" : openA.length ? "warn" : "ok") +
-      card("#/inspections", overdue.filter(function (t) { return inspStatus(c, t).key === "bad"; }).length, "Inspections overdue", (overdue.filter(function (t) { return inspStatus(c, t).key === "due"; }).length) + " not started yet", overdue.some(function (t) { return inspStatus(c, t).key === "bad"; }) ? "bad" : "ok") +
+      card("#/inspections", overdue.filter(function (t) { return inspStatus(c, t).key === "bad"; }).length, "Inspections overdue", c.records.length ? (overdue.filter(function (t) { return inspStatus(c, t).key === "due"; }).length) + " not started yet" : "None recorded yet", overdue.some(function (t) { return inspStatus(c, t).key === "bad"; }) ? "bad" : "ok") +
       card("#/training", lapsed.length, "Training lapsed or missing", soon.length + " due within 30 days", lapsed.length ? "bad" : soon.length ? "warn" : "ok") +
       card("#/chemicals", noSds.length, "Chemicals missing SDS", c.chemicals.length + " chemicals listed", noSds.length ? "bad" : "ok") + "</div>" +
+      '<div class="actions-row"><button class="btn btn-gold btn-sm" data-act="pdf" data-kind="summary">Download summary PDF</button>' +
+      (window.SM_NATIVE && SM_NATIVE.remindersAvailable() ? '<button class="btn btn-ghost btn-sm" data-act="reminders">Turn on due-inspection reminders</button>' : "") + "</div>" +
       (done < b.length ? '<section class="panel"><h2>Finish the safety baseline (' + done + " of " + b.length + ')</h2><ul class="checklist">' + b.map(function (x) {
         return "<li>" + (x.done ? badge("ok", "Done") : badge("warn", "Open")) + ' <a href="#/setup/' + x.step + '">' + x.label + "</a></li>";
       }).join("") + "</ul></section>" : "") +
@@ -414,7 +431,8 @@
       return head + '<div class="item" data-item="' + it.id + '"><p class="item-text"><span class="n">' + (i + 1) + ".</span> " + esc(it.text) + refTag(it.ref) + '</p><div class="seg" role="radiogroup" aria-label="Result">' +
         ["pass", "fail", "na"].map(function (v) {
           return '<label class="seg-' + v + '"><input type="radio" name="r_' + it.id + '" value="' + v + '"><span>' + (v === "na" ? "N/A" : v === "pass" ? "Pass" : "Fail") + "</span></label>";
-        }).join("") + '</div><textarea class="fail-note" name="n_' + it.id + '" rows="2" placeholder="What failed, and what should happen next"></textarea></div>';
+        }).join("") + '</div><textarea class="fail-note" name="n_' + it.id + '" rows="2" placeholder="What failed, and what should happen next"></textarea>' +
+        '<div class="photo-add"><button type="button" class="btn btn-ghost btn-sm" data-act="draft-photo" data-item="' + it.id + '">Add photo of this finding</button><span class="draft-photos" id="draft-' + it.id + '"></span></div></div>';
     }).join("");
     var people = '<datalist id="people-list">' + c.people.map(function (p) { return '<option value="' + esc(p.name) + '">'; }).join("") + "</datalist>";
     var equipField = "";
@@ -500,14 +518,14 @@
       sheetFoot(t.code) + "</article>";
   }
   function printBar(back, extra) {
-    return '<div class="print-bar no-print"><a class="btn btn-ghost btn-sm" href="' + back + '">Back</a><button class="btn btn-navy btn-sm" data-act="print">Print or save as PDF</button>' + (extra || "") + '<span class="muted">Prints on US Letter at 12 pt with signature lines.</span></div>';
+    return '<div class="print-bar no-print"><a class="btn btn-ghost btn-sm" href="' + back + '">Back</a><button class="btn btn-navy btn-sm" data-act="print">Print</button>' + (extra || "") + '<span class="muted">Prints on US Letter at 12 pt with signature lines.</span></div>';
   }
   function vBlank(c, t) { if (!t) return "<h1>Form not found</h1>"; return '<h1 class="visually-hidden">' + esc(t.title) + " (blank)</h1>" + printBar("#/inspections") + inspSheet(c, t, null); }
   function vRecord(c, r) {
     if (!r) return "<h1>Record not found</h1>";
     var t = tpl(r.templateId);
     var review = r.managerSign ? "" : '<form class="panel no-print" data-form="review" data-id="' + r.id + '"><h2>Safety manager review</h2><div class="grid-form"><label>Printed name<input name="managerName" value="' + esc(r.managerName || c.safetyManager) + '" required></label><label>Date<input type="date" name="managerDate" value="' + today() + '"></label></div>' + pad("reviewSign") + '<button class="btn btn-navy btn-sm">Save review signature</button></form>';
-    return '<h1 class="visually-hidden">' + esc(t.title) + " record</h1>" + printBar("#/inspections", '<button class="btn btn-ghost btn-sm" data-act="rm-record" data-id="' + r.id + '">Delete record</button>') + review + inspSheet(c, t, r);
+    return '<h1 class="visually-hidden">' + esc(t.title) + " record</h1>" + printBar("#/inspections", '<button class="btn btn-gold btn-sm" data-act="pdf" data-kind="inspection" data-id="' + r.id + '">Download PDF</button><button class="btn btn-ghost btn-sm" data-act="record-photo" data-id="' + r.id + '">Add photo</button><button class="btn btn-ghost btn-sm" data-act="rm-record" data-id="' + r.id + '">Delete record</button>') + review + inspSheet(c, t, r) + photoGallery(c, "record", r.id);
   }
 
   /* ---------- training ---------- */
@@ -598,23 +616,26 @@
   /* ---------- incidents ---------- */
   function vIncidents(c) {
     var rows = c.incidents.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).map(function (x) {
-      return "<tr><td>" + fmt(x.date) + "</td><td>" + esc(x.type) + "</td><td>" + esc(x.person || "") + "</td><td>" + esc(siteName(c, x.siteId)) + "</td><td>" + esc(x.what) + (x.fix ? '<span class="muted block">Fix: ' + esc(x.fix) + "</span>" : "") + '</td><td class="num">' + rmBtn("incidents", x.id) + "</td></tr>";
+      return "<tr><td>" + fmt(x.date) + "</td><td>" + esc(x.type) + "</td><td>" + esc(x.person || "") + "</td><td>" + esc(siteName(c, x.siteId)) + "</td><td>" + esc(x.what) + (x.fix ? '<span class="muted block">Fix: ' + esc(x.fix) + "</span>" : "") + '</td><td class="num"><a href="#/incident/' + x.id + '">View / PDF</a> ' + rmBtn("incidents", x.id) + "</td></tr>";
     }).join("");
     return '<p class="eyebrow">Incidents</p><h1>Incident and near-miss log</h1><p class="muted">A company record of near misses, first aid cases, and injuries. It is not the OSHA 300 log. Work-related injuries that meet the recording criteria in 29 CFR 1904 go on the OSHA 300 log as well.</p>' +
       '<section class="panel">' + table(["Date", "Type", "Person", "Site", "What happened", ""], rows, "No incidents recorded.") +
       '<form class="stack-form" data-form="incident"><div class="inline-form flat"><input type="date" name="date" value="' + today() + '" required><select name="type"><option>Near miss</option><option>First aid</option><option>Injury (may be recordable)</option><option>Property damage</option><option>Environmental release</option></select><input name="person" placeholder="Person involved"><select name="siteId">' + siteOptions(c) + "</select></div>" +
-      '<textarea name="what" rows="2" placeholder="What happened" required></textarea><textarea name="fix" rows="2" placeholder="Corrective action"></textarea><button class="btn btn-navy btn-sm">Add to log</button></form></section>';
+      '<textarea name="what" rows="2" placeholder="What happened" required></textarea><textarea name="fix" rows="2" placeholder="Corrective action"></textarea>' +
+      '<div class="photo-add"><button type="button" class="btn btn-ghost btn-sm" data-act="incident-photo">Add photo</button><span class="draft-photos" id="incident-photos"></span></div><button class="btn btn-navy btn-sm">Add to log</button></form></section>';
   }
 
   /* ---------- company / backup ---------- */
   function vCompany(c) {
-    return '<p class="eyebrow">Company</p><h1>Company profile</h1><section class="panel">' + fProfile(c) + '</section><section class="panel"><h2>Type of work</h2>' + fProfiles(c) + '</section><section class="panel"><h2>Sites</h2>' + fSites(c) + "</section>";
+    return '<p class="eyebrow">Company</p><h1>Company profile</h1><section class="panel">' + fProfile(c) + '</section><section class="panel"><h2>Type of work</h2>' + fProfiles(c) + '</section><section class="panel"><h2>Sites</h2>' + fSites(c) + "</section>" +
+      (cloudOn() ? '<section class="panel" id="team-panel"><h2>People with access</h2><p class="muted">' + (c.role === "admin" ? "Invite someone by email. Choose admin, inspector, or viewer." : "Your role: " + esc(c.role || "member") + ". An admin manages who else can sign in.") + '</p><div id="team-body"></div></section>' : "");
   }
   function vBackup(c) {
     return '<p class="eyebrow">Backup</p><h1>Backup and device storage</h1>' + deviceNote() +
       '<section class="panel"><h2>Save a backup</h2><p>Downloads one file with every company, record, and attached SDS on this device. Keep it somewhere safe, or open it on another device with Restore.</p><button class="btn btn-navy" data-act="export">Download backup file</button></section>' +
       '<section class="panel"><h2>Restore a backup</h2><p>Replaces everything on this device with the backup file.</p><label class="btn btn-ghost file-btn">Choose backup file<input type="file" accept="application/json,.json" data-change="import" hidden></label></section>' +
-      '<section class="panel danger"><h2>Remove data</h2><p>Delete <strong>' + esc(companyName(c)) + '</strong> and all of its records from this device.</p><div class="actions-row"><button class="btn btn-ghost" data-act="rm-company">Delete this company</button><button class="btn btn-ghost" data-act="rm-all">Erase everything on this device</button></div></section>';
+      '<section class="panel danger"><h2>Remove data</h2><p>Delete <strong>' + esc(companyName(c)) + "</strong> and all of its records" + (cloudOn() ? " from the company account and this device." : " from this device.") + '</p><div class="actions-row"><button class="btn btn-ghost" data-act="rm-company">Delete this company</button>' +
+      (cloudOn() ? "" : '<button class="btn btn-ghost" data-act="rm-all">Erase everything on this device</button>') + "</div></section>";
   }
 
   /* ---------- events ---------- */
@@ -642,9 +663,13 @@
       var x = byId(co().chemicals, el.dataset.id); if (!x || !x.fileId) return;
       var w = window.open("", "_blank");
       getFile(x.fileId).then(function (f) {
-        if (!f) { toast("That file is not on this device."); if (w) w.close(); return; }
+        if (f && f.data) return f;
+        if (cloudOn()) return SM_STORE.ensureFile(co().id, "sds", x.fileId);
+        return null;
+      }).then(function (f) {
+        if (!f || !f.data) { toast("That file is not on this device yet."); if (w) w.close(); return; }
         return fetch(f.data).then(function (r) { return r.blob(); }).then(function (b) { var u = URL.createObjectURL(b); if (w) w.location = u; else location.href = u; });
-      }).catch(function () { toast("That file could not be opened."); });
+      }).catch(function () { toast("That file could not be opened."); if (w) w.close(); });
     },
     "mark-pass": function () {
       view.querySelectorAll(".item").forEach(function (it) { if (!it.querySelector("input:checked")) it.querySelector('input[value="pass"]').checked = true; });
@@ -673,19 +698,46 @@
       });
     },
     "rm-company": function () {
-      var c = co(); if (!confirm("Delete " + companyName(c) + " and all its records from this device? This cannot be undone unless you have a backup.")) return;
+      var c = co();
+      if (cloudOn()) {
+        if (c.role !== "admin") { toast("Only an admin can delete the company."); return; }
+        if (!confirm("Delete " + companyName(c) + " and all of its records for every person in the company? This cannot be undone.")) return;
+        SM_STORE.deleteCompany(c.id).then(function (r) {
+          if (!r.ok) { toast(r.message || "Could not delete the company."); return; }
+          state = SM_STORE.current();
+          go("#/start");
+        });
+        return;
+      }
+      if (!confirm("Delete " + companyName(c) + " and all its records from this device? This cannot be undone unless you have a backup.")) return;
       c.chemicals.forEach(function (x) { if (x.fileId) delFile(x.fileId).catch(function () {}); });
       state.companies = state.companies.filter(function (x) { return x.id !== c.id; }); state.activeId = state.companies[0] ? state.companies[0].id : null; save(); go("#/start");
+    },
+    "draft-photo": function (el) { attachDraftPhoto(el.dataset.item); },
+    "incident-photo": function () { attachIncidentPhoto(); },
+    "record-photo": function (el) { attachRecordPhoto(el.dataset.id); },
+    pdf: function (el) { downloadPdf(el.dataset.kind, el.dataset.id); },
+    reminders: function () { scheduleReminders(co(), true); },
+    "sign-out": function () { SM_STORE.signOut().then(function () { state = blank(); go("#/login"); }); },
+    "keep-mine": function (el) { SM_STORE.resolveConflict(el.dataset.id, "mine"); state = SM_STORE.current(); toast("Your copy will sync."); rerender(); },
+    "keep-server": function (el) { SM_STORE.resolveConflict(el.dataset.id, "server"); state = SM_STORE.current(); rerender(); },
+    "import-device": function () {
+      var n = SM_STORE.importDeviceCopy();
+      state = SM_STORE.current();
+      toast(n ? "Brought " + n + " compan" + (n === 1 ? "y" : "ies") + " into your account." : "Nothing to bring in.");
+      rerender();
     },
     "rm-all": function () {
       if (!confirm("Erase every company and record on this device? This cannot be undone unless you have a backup.")) return;
       state = blank(); save(); clearFiles(); go("#/start");
     }
   };
+  var READ_ACTS = { "open-co": 1, print: 1, "cancel-edit": 1, "view-sds": 1, pdf: 1, "sign-out": 1, reminders: 1, "keep-mine": 1, "keep-server": 1 };
   view.addEventListener("click", function (e) {
     var w = e.target.closest(".wizard-nav a, .wizard-bar a");
-    if (w) { var pf = view.querySelector('form[data-form="profile"]'); if (pf) saveProfileFrom(pf); return; }
+    if (w) { var pf = view.querySelector('form[data-form="profile"]'); if (pf && guardWrite()) saveProfileFrom(pf); return; }
     var el = e.target.closest("[data-act]"); if (!el || !ACT[el.dataset.act]) return;
+    if (el.dataset.act !== "new-co" && !READ_ACTS[el.dataset.act] && !guardWrite()) return;
     e.preventDefault(); ACT[el.dataset.act](el, e);
   });
 
@@ -796,9 +848,18 @@
       its.forEach(function (it) {
         if (res[it.id] === "fail") c.actions.push({ id: uid(), recordId: r.id, desc: t.title + (eqn ? " (" + eqn + ")" : "") + ": " + it.text, note: notes[it.id] || "", opened: r.date, due: addDays(r.date, 14), owner: "", closed: "" });
       });
+      Object.keys(ui.draftPhotos || {}).forEach(function (itemId) {
+        (ui.draftPhotos[itemId] || []).forEach(function (p) {
+          c.photos.push({ id: p.id, parentType: "record", parentId: r.id, itemId: itemId, caption: "", storagePath: "", createdAt: new Date().toISOString() });
+          putFile(p.id, { data: p.dataUrl, type: "image/jpeg" });
+        });
+      });
+      ui.draftPhotos = {};
       if (!save()) { c.records.pop(); c.actions.length = before; return; }
       var fails = c.actions.length - before;
-      toast(fails ? "Saved. " + fails + " action" + (fails === 1 ? "" : "s") + " opened." : "Saved. No fails on this inspection.");
+      var msg = fails ? "Saved. " + fails + " action" + (fails === 1 ? "" : "s") + " opened." : "Saved. No fails on this inspection.";
+      if (cloudOn() && !SM_STORE.status().online) msg += " Saved on this device. It will sync when you are back online.";
+      toast(msg);
       go("#/record/" + r.id);
     },
     review: function (f) {
@@ -807,11 +868,342 @@
       r.managerName = val(f, "managerName"); r.managerDate = val(f, "managerDate"); r.managerSign = s; save(); toast("Review signature saved."); rerender();
     },
     action: function (f) { co().actions.push({ id: uid(), desc: val(f, "desc"), owner: val(f, "owner"), due: val(f, "due"), opened: today(), closed: "" }); save(); rerender(); },
-    incident: function (f) { co().incidents.push({ id: uid(), date: val(f, "date"), type: val(f, "type"), person: val(f, "person"), siteId: val(f, "siteId"), what: val(f, "what"), fix: val(f, "fix") }); save(); rerender(); }
+    incident: function (f) {
+      var c = co();
+      var inc = { id: uid(), date: val(f, "date"), type: val(f, "type"), person: val(f, "person"), siteId: val(f, "siteId"), what: val(f, "what"), fix: val(f, "fix") };
+      c.incidents.push(inc);
+      (ui.pendingIncidentPhotos || []).forEach(function (p) {
+        c.photos.push({ id: p.id, parentType: "incident", parentId: inc.id, itemId: "", caption: "", storagePath: "", createdAt: new Date().toISOString() });
+        putFile(p.id, { data: p.dataUrl, type: "image/jpeg" });
+      });
+      ui.pendingIncidentPhotos = [];
+      save();
+      if (cloudOn() && !SM_STORE.status().online) toast("Saved on this device. It will sync when you are back online.");
+      rerender();
+    },
+    login: function (f) {
+      if (val(f, "password").length < 8) { toast("Use at least 8 characters."); return; }
+      SM_STORE.signIn(val(f, "email"), val(f, "password")).then(function (r) {
+        if (!r.ok) { toast(r.message || "Could not sign in."); return; }
+        state = SM_STORE.current();
+        toast("Signed in.");
+        go(state.activeId ? "#/dashboard" : "#/start");
+      });
+    },
+    signup: function (f) {
+      if (val(f, "password").length < 8) { toast("Use at least 8 characters."); return; }
+      if (val(f, "password") !== val(f, "confirm")) { toast("Those passwords do not match."); return; }
+      SM_STORE.signUp(val(f, "email"), val(f, "password")).then(function (r) {
+        if (!r.ok) { toast(r.message || "Could not create the account."); return; }
+        if (r.confirm) { toast(r.message); go("#/login"); return; }
+        state = SM_STORE.current();
+        toast("Account created.");
+        go("#/start");
+      });
+    },
+    reset: function (f) {
+      SM_STORE.requestReset(val(f, "email")).then(function (r) { toast(r.message || (r.ok ? "Check your email." : "Could not send the reset email.")); });
+    },
+    recovery: function (f) {
+      if (val(f, "password").length < 8) { toast("Use at least 8 characters."); return; }
+      SM_STORE.updatePassword(val(f, "password")).then(function (r) {
+        toast(r.message || (r.ok ? "Password updated." : "Could not update the password."));
+        if (r.ok) go("#/start");
+      });
+    },
+    "delete-account": function (f) {
+      if (val(f, "confirm") !== "DELETE") { toast("Type DELETE to confirm."); return; }
+      SM_STORE.deleteAccount().then(function (r) {
+        if (!r.ok) { toast(r.message || "Could not delete the account."); return; }
+        state = blank();
+        toast("Account deleted.");
+        go("#/login");
+      });
+    }
   };
   view.addEventListener("submit", function (e) {
-    var f = e.target, fn = FORMS[f.dataset.form]; if (!fn) return; e.preventDefault(); fn(f);
+    var f = e.target, fn = FORMS[f.dataset.form]; if (!fn) return; e.preventDefault();
+    var open = { login: 1, signup: 1, reset: 1, recovery: 1 };
+    if (!open[f.dataset.form] && !guardWrite()) return;
+    fn(f);
   });
 
-  render();
+  function paintStatus() {
+    var el = document.getElementById("sync-status");
+    if (!el) return;
+    if (!cloudOn() || !SM_STORE.session()) { el.hidden = true; return; }
+    var st = SM_STORE.status();
+    el.hidden = false;
+    if (!st.online) el.textContent = "Offline. Saved on this device.";
+    else if (st.syncing) el.textContent = "Syncing…";
+    else if (st.conflicts) el.textContent = st.conflicts + " change" + (st.conflicts === 1 ? "" : "s") + " need a decision.";
+    else if (st.pending) el.textContent = "Saved on this device. Waiting to sync.";
+    else if (st.lastError) el.textContent = st.lastError;
+    else el.textContent = "Synced";
+  }
+  function authScreen(route) {
+    if (!cloudOn()) return "";
+    var sess = SM_STORE.session();
+    if (sess && (sess.recovery || route === "recovery")) return vRecovery();
+    if (sess) return "";
+    if (route === "signup") return vSignup();
+    if (route === "reset") return vReset();
+    return vLogin();
+  }
+  function authWrap(title, lede, body, links) {
+    return '<section class="hero-card"><p class="eyebrow">Safety Management</p><h1>' + title + "</h1><p class=\"lede\">" + lede + "</p>" + body +
+      '<p class="fine">' + links + ' <a href="https://thomasassociatesllc.com/privacy/safety-management/">Privacy policy</a></p></section>';
+  }
+  function vLogin() {
+    return authWrap("Sign in", "Each company has its own account. Safety Management is licensed to your company by Thomas Associates LLC. This app does not sell subscriptions or in-app purchases.",
+      '<form class="grid-form" data-form="login">' + field("email", "Email", "", "you@company.com", "", "email") + field("password", "Password", "", "At least 8 characters", "", "password") +
+      '<div class="wide"><button class="btn btn-gold">Sign in</button></div></form>',
+      '<a href="#/signup">Create an account</a> · <a href="#/reset">Forgot password</a> · ');
+  }
+  function vSignup() {
+    return authWrap("Create an account", "Use your work email. After you sign in, start a company. Counts start at 0 and lists start empty. You can invite inspectors and viewers later.",
+      '<form class="grid-form" data-form="signup">' + field("email", "Email", "", "you@company.com", "", "email") + field("password", "Password", "", "At least 8 characters", "", "password") + field("confirm", "Confirm password", "", "", "", "password") +
+      '<div class="wide"><button class="btn btn-gold">Create account</button></div></form>',
+      '<a href="#/login">Already have an account? Sign in</a> · ');
+  }
+  function vReset() {
+    return authWrap("Reset password", "We will email a link that lets you choose a new password.",
+      '<form class="grid-form" data-form="reset">' + field("email", "Email", "", "you@company.com", "", "email") + '<div class="wide"><button class="btn btn-navy">Send reset link</button></div></form>',
+      '<a href="#/login">Back to sign in</a> · ');
+  }
+  function vRecovery() {
+    return authWrap("Choose a new password", "This replaces the password on your Safety Management account.",
+      '<form class="grid-form" data-form="recovery">' + field("password", "New password", "", "At least 8 characters", "", "password") + '<div class="wide"><button class="btn btn-gold">Update password</button></div></form>',
+      "");
+  }
+  function vAccount() {
+    var sess = cloudOn() ? SM_STORE.session() : null;
+    if (!sess) return vLogin();
+    var old = cloudOn() ? SM_STORE.deviceCompanies() : [];
+    return '<p class="eyebrow">Account</p><h1>Your account</h1><p class="muted">' + esc(sess.email) + '</p>' +
+      '<section class="panel"><h2>Password</h2><form class="grid-form" data-form="recovery">' + field("password", "New password", "", "At least 8 characters", "", "password") + '<div class="wide"><button class="btn btn-navy">Update password</button></div></form></section>' +
+      (old.length ? '<section class="panel"><h2>Browser copy from before accounts</h2><p>This browser still has ' + old.length + ' compan' + (old.length === 1 ? "y" : "ies") + ' saved only on this device. You can bring ' + (old.length === 1 ? "it" : "them") + ' into your account. Demo data is skipped.</p><button class="btn btn-ghost" data-act="import-device">Bring into my account</button></section>' : "") +
+      '<section class="panel"><h2>Sign out</h2><button class="btn btn-ghost" data-act="sign-out">Sign out</button></section>' +
+      '<section class="panel danger"><h2>Delete account</h2><p>This permanently deletes your login. If you are the only person in a company, that company and its inspections, photos, and files are deleted too. If other people remain, they keep the company and you lose access. This cannot be undone.</p>' +
+      '<form class="grid-form" data-form="delete-account">' + field("confirm", "Type DELETE to confirm", "", "DELETE") + '<div class="wide"><button class="btn btn-ghost">Delete my account</button></div></form></section>' +
+      '<p class="fine"><a href="https://thomasassociatesllc.com/privacy/safety-management/">Privacy policy</a></p>';
+  }
+  function vSync() {
+    var rows = (state.conflicts || []).map(function (cfl) {
+      var label = cfl.kind === "company" ? "Company profile" : cfl.kind + " " + (cfl.mine && (cfl.mine.name || cfl.mine.desc || cfl.mine.what) || cfl.entityId);
+      return "<li><strong>" + esc(label) + '</strong><span class="muted block">Someone else saved this while you were offline or editing. The server copy is showing. You can put your copy back.</span><div class="actions-row"><button class="btn btn-navy btn-sm" data-act="keep-mine" data-id="' + cfl.id + '">Use my copy</button><button class="btn btn-ghost btn-sm" data-act="keep-server" data-id="' + cfl.id + '">Discard my copy</button></div></li>';
+    }).join("");
+    return '<p class="eyebrow">Sync</p><h1>Changes that overlapped</h1><p class="muted">When two people edit the same record, the copy already on the server is kept and yours is held here until you choose.</p>' +
+      (rows ? '<ul class="due-list">' + rows + "</ul>" : "<p>Nothing is waiting.</p>");
+  }
+  function vIncident(c, x) {
+    if (!x) return "<h1>Incident not found</h1>";
+    return '<p class="eyebrow">Incident</p><h1>' + esc(x.type || "Incident") + "</h1>" +
+      '<div class="actions-row"><a class="btn btn-ghost btn-sm" href="#/incidents">Back</a><button class="btn btn-gold btn-sm" data-act="pdf" data-kind="incident" data-id="' + x.id + '">Download PDF</button><button class="btn btn-ghost btn-sm" data-act="incident-photo" data-parent="' + x.id + '">Add photo</button></div>' +
+      '<section class="panel"><p><strong>Date.</strong> ' + esc(fmt(x.date)) + "</p><p><strong>Person.</strong> " + esc(x.person || "") + "</p><p><strong>Site.</strong> " + esc(siteName(c, x.siteId)) + "</p><p><strong>What happened.</strong> " + esc(x.what || "") + "</p><p><strong>Corrective action.</strong> " + esc(x.fix || "") + "</p></section>" +
+      photoGallery(c, "incident", x.id);
+  }
+  function photoGallery(c, parentType, parentId) {
+    var list = (c.photos || []).filter(function (p) { return p.parentType === parentType && p.parentId === parentId; });
+    if (!list.length) return "";
+    return '<div class="photo-gallery">' + list.map(function (p) {
+      return '<figure><img class="thumb" alt="Attached photo" data-file="' + esc(p.id) + '" data-company="' + esc(c.id) + '" src=""><figcaption class="fine">' + esc(p.caption || "Photo") + "</figcaption></figure>";
+    }).join("") + "</div>";
+  }
+  function hydratePhotos() {
+    view.querySelectorAll("img[data-file]").forEach(function (img) {
+      getFile(img.dataset.file).then(function (f) {
+        if (f && f.data) { img.src = f.data; return; }
+        if (cloudOn() && img.dataset.company) SM_STORE.ensureFile(img.dataset.company, "photos", img.dataset.file).then(function (got) { if (got && got.data) img.src = got.data; });
+      });
+    });
+  }
+  function takePhoto() {
+    var nativeTry = window.SM_NATIVE ? SM_NATIVE.capturePhoto() : Promise.resolve("");
+    return nativeTry.then(function (url) {
+      if (url) return url;
+      return new Promise(function (resolve) {
+        var input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.setAttribute("capture", "environment");
+        input.onchange = function () {
+          var file = input.files && input.files[0];
+          if (!file) { resolve(""); return; }
+          readImage(file, 1600).then(resolve, function () { resolve(""); });
+        };
+        input.click();
+      });
+    }).catch(function () { return ""; });
+  }
+  function attachDraftPhoto(itemId) {
+    takePhoto().then(function (url) {
+      if (!url) return;
+      ui.draftPhotos = ui.draftPhotos || {};
+      ui.draftPhotos[itemId] = ui.draftPhotos[itemId] || [];
+      ui.draftPhotos[itemId].push({ id: uid(), dataUrl: url });
+      var box = document.getElementById("draft-" + itemId);
+      if (box) box.insertAdjacentHTML("beforeend", '<img class="thumb" alt="Finding photo" src="' + url + '">');
+    });
+  }
+  function attachIncidentPhoto() {
+    takePhoto().then(function (url) {
+      if (!url) return;
+      var c = co();
+      var parent = (document.querySelector("[data-act='incident-photo'][data-parent]") || {}).dataset;
+      if (parent && parent.parent) {
+        var id = uid();
+        c.photos.push({ id: id, parentType: "incident", parentId: parent.parent, itemId: "", caption: "", storagePath: "", createdAt: new Date().toISOString() });
+        putFile(id, { data: url, type: "image/jpeg" });
+        save();
+        rerender();
+        return;
+      }
+      ui.pendingIncidentPhotos = ui.pendingIncidentPhotos || [];
+      ui.pendingIncidentPhotos.push({ id: uid(), dataUrl: url });
+      var box = document.getElementById("incident-photos");
+      if (box) box.insertAdjacentHTML("beforeend", '<img class="thumb" alt="Incident photo" src="' + url + '">');
+    });
+  }
+  function attachRecordPhoto(recordId) {
+    takePhoto().then(function (url) {
+      if (!url) return;
+      var id = uid();
+      co().photos.push({ id: id, parentType: "record", parentId: recordId, itemId: "", caption: "", storagePath: "", createdAt: new Date().toISOString() });
+      putFile(id, { data: url, type: "image/jpeg" });
+      save();
+      rerender();
+    });
+  }
+  function photosForPdf(c, parentType, parentId) {
+    var list = (c.photos || []).filter(function (p) { return p.parentType === parentType && (!parentId || p.parentId === parentId); });
+    return Promise.all(list.map(function (p) {
+      return getFile(p.id).then(function (f) {
+        if (f && f.data) return { itemId: p.itemId, dataUrl: f.data, caption: p.caption || "" };
+        if (!cloudOn()) return { itemId: p.itemId, caption: p.caption || "" };
+        return SM_STORE.ensureFile(c.id, "photos", p.id).then(function (got) {
+          return { itemId: p.itemId, dataUrl: got && got.data, caption: p.caption || "" };
+        });
+      });
+    }));
+  }
+  function downloadPdf(kind, id) {
+    var c = co();
+    if (!c) return;
+    var job;
+    if (kind === "inspection") {
+      var r = byId(c.records, id), t = r && tpl(r.templateId);
+      if (!r || !t) { toast("That inspection is not on this device."); return; }
+      job = photosForPdf(c, "record", r.id).then(function (photos) {
+        return SM_PDF.inspection({ company: c, template: t, record: r, items: items(t), photos: photos, siteName: siteName(c, r.siteId), equipmentName: (byId(c.equipment, r.equipmentId) || {}).name || r.equipmentText || "", dateText: fmt(r.date), managerDateText: fmt(r.managerDate), refNote: REF_NOTE });
+      });
+    } else if (kind === "incident") {
+      var inc = byId(c.incidents, id);
+      if (!inc) { toast("That incident is not on this device."); return; }
+      job = photosForPdf(c, "incident", inc.id).then(function (photos) {
+        return SM_PDF.incident({ company: c, incident: inc, photos: photos, siteName: siteName(c, inc.siteId), dateText: fmt(inc.date), recorder: inc.person || "" });
+      });
+    } else {
+      var ts = templates(c);
+      var openA = c.actions.filter(function (a) { return !a.closed; });
+      var overdueN = ts.filter(function (t) { return inspStatus(c, t).key === "bad"; }).length;
+      var gaps = 0;
+      c.people.forEach(function (p) { programs(c).forEach(function (x) { var s = trainStatus(c, p, x); if (s.key === "bad" || s.key === "blue") gaps++; }); });
+      job = Promise.resolve(SM_PDF.summary({
+        company: c, prepared: fmt(today()), openActions: openA.length, overdue: overdueN, trainingGaps: gaps,
+        missingSds: c.chemicals.filter(function (x) { return !x.sdsOnFile; }).length,
+        actionLines: openA.map(function (a) { return a.desc + (a.due ? " (target " + fmt(a.due) + ")" : ""); }),
+        inspectionLines: ts.map(function (t) { return [t, inspStatus(c, t)]; }).filter(function (x) { return x[1].key === "bad" || x[1].key === "warn"; }).map(function (x) { return x[0].title + " — " + x[1].label; }),
+        incidentLines: c.incidents.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 15).map(function (x) { return fmt(x.date) + " " + x.type + ": " + x.what; })
+      }));
+    }
+    job.then(function (blob) {
+      var name = "safety-management-" + (kind || "summary") + "-" + today() + ".pdf";
+      return SM_NATIVE.deliver(blob, name);
+    }).then(function () { toast("PDF ready."); }).catch(function () { toast("Could not make the PDF."); });
+  }
+  function scheduleReminders(c, ask) {
+    if (!c || !window.SM_NATIVE || !SM_NATIVE.remindersAvailable()) {
+      if (ask) toast("Reminders are available in the iOS and Android app.");
+      return;
+    }
+    var items = templates(c).map(function (t) { var s = inspStatus(c, t); return { title: t.title, label: s.label, key: s.key }; });
+    SM_NATIVE.schedule(items, !!ask).then(function (res) {
+      if (!ask) return;
+      toast(res.granted ? (res.scheduled ? "Reminders set for " + res.scheduled + " inspection" + (res.scheduled === 1 ? "" : "s") + "." : "No inspections are due or overdue.") : "Reminders stay off until you allow notifications.");
+    });
+  }
+  function loadTeam(c) {
+    var box = document.getElementById("team-body");
+    if (!box) return;
+    SM_STORE.listMembers(c.id).then(function (data) {
+      var members = (data.members || []).map(function (m) {
+        return "<li>" + esc(m.email || "") + " " + badge("blue", m.role) +
+          ' <select data-change="member-role" data-id="' + m.user_id + '" aria-label="Role for ' + esc(m.email || "member") + '">' +
+          ["admin", "inspector", "viewer"].map(function (role) { return '<option' + (role === m.role ? " selected" : "") + ">" + role + "</option>"; }).join("") +
+          '</select> <button class="link-btn" data-act="remove-member" data-id="' + m.user_id + '">Remove</button></li>';
+      }).join("");
+      var invites = (data.invites || []).map(function (i) { return "<li>" + esc(i.email) + " " + badge("warn", "Invited · " + i.role) + "</li>"; }).join("");
+      box.innerHTML = '<ul class="due-list">' + (members || "<li>No one else yet.</li>") + invites + "</ul>" +
+        '<form class="inline-form" data-form="invite"><input name="email" type="email" placeholder="Email" required><select name="role"><option>inspector</option><option>viewer</option><option>admin</option></select><button class="btn btn-navy btn-sm">Invite</button></form>';
+    }).catch(function (e) { box.textContent = e.message || "Could not load the member list."; });
+  }
+  FORMS.invite = function (f) {
+    var c = co();
+    SM_STORE.invite(c.id, val(f, "email"), val(f, "role")).then(function (r) {
+      if (!r.ok) { toast(r.message || "Could not send the invite."); return; }
+      toast(r.pending ? "Invite saved. They will join this company when they sign up with that email." : "They now have access.");
+      loadTeam(c);
+    });
+  };
+  ACT["remove-member"] = function (el) {
+    var c = co();
+    if (!confirm("Remove this person from the company?")) return;
+    SM_STORE.removeMember(c.id, el.dataset.id).then(function (r) {
+      if (!r.ok) { toast(r.message || "Could not remove them."); return; }
+      loadTeam(c);
+    });
+  };
+
+  var memberRoleTimer;
+  view.addEventListener("change", function (e) {
+    var el = e.target;
+    if (el.dataset.change !== "member-role") return;
+    var c = co();
+    clearTimeout(memberRoleTimer);
+    memberRoleTimer = setTimeout(function () {
+      SM_STORE.setRole(c.id, el.dataset.id, el.value).then(function (r) {
+        if (!r.ok) toast(r.message || "Could not change the role.");
+        else toast("Role updated.");
+      });
+    }, 200);
+  });
+
+  function start() {
+    if (window.SM_NATIVE) SM_NATIVE.prepareShell();
+    if ("serviceWorker" in navigator && !(window.SM_NATIVE && SM_NATIVE.native())) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+    if (cloudOn()) {
+      view.innerHTML = '<p class="lede">Loading Safety Management…</p>';
+      SM_STORE.onChange(function () {
+        var cur = SM_STORE.current();
+        if (cur) state = cur;
+        paintStatus();
+        var typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+        if (!typing) rerender();
+      });
+      SM_STORE.boot().then(function (s) {
+        state = s || blank();
+        if (!state.conflicts) state.conflicts = [];
+        var disc = document.querySelector(".app-disclaimer");
+        if (disc) disc.textContent = "Safety Management stores each company's records in that company's account and keeps a copy on this device for offline use. It helps organize a safety program; it does not determine regulatory compliance. Confirm current OSHA, state, and local requirements.";
+        render();
+      });
+      return;
+    }
+    state = load();
+    render();
+  }
+  start();
 })();
