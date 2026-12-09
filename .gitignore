@@ -1,0 +1,15 @@
+node_modules/
+safety/app/node_modules/
+safety/app/www/
+safety/app/ios/App/Pods/
+safety/app/ios/App/build/
+safety/app/ios/DerivedData/
+safety/app/android/.gradle/
+safety/app/android/build/
+safety/app/android/app/build/
+safety/app/android/local.properties
+safety/app/android/.idea/
+safety/app/android/captures/
+*.keystore
+*.jks
+.DS_Store

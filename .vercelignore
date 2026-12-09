@@ -1,1 +1,7 @@
 supabase
+safety/app/node_modules
+safety/app/ios
+safety/app/android
+safety/app/www
+safety/app/resources
+safety/app/test

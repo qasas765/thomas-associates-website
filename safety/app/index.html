@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Safety Management | Thomas Associates LLC</title>
-  <meta name="description" content="Safety Management by Thomas Associates LLC: set up a company's safety baseline, then run inspections, training tracking, SDS, and corrective actions. Data stays on your device.">
+  <meta name="description" content="Safety Management by Thomas Associates LLC: company accounts for inspections, training, SDS, and corrective actions, including offline inspections and PDF reports.">
   <link rel="canonical" href="https://thomasassociatesllc.com/safety/app/">
   <meta property="og:title" content="Safety Management by Thomas Associates LLC">
   <meta property="og:description" content="Company safety baseline, inspections, training status, SDS, and corrective actions. Works on phones and prints signable forms.">
@@ -48,8 +48,10 @@
         <p class="app-title"><a href="#/start" style="color:inherit;text-decoration:none">Safety Management</a> <span class="fine" style="color:rgba(255,255,255,.75)">by Thomas Associates LLC</span></p>
       </div>
       <div class="bar-tools">
+        <p id="sync-status" class="sync-status" hidden></p>
         <label class="visually-hidden" for="company-switcher">Company</label>
         <select id="company-switcher"></select>
+        <a id="account-link" class="back-link" href="#/account" hidden>Account</a>
         <a class="back-link" href="../index.html">Back to Safety</a>
       </div>
     </div>
@@ -81,8 +83,15 @@
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <noscript><p class="app-main">Safety Management needs JavaScript turned on.</p></noscript>
+  <script src="js/config.js"></script>
+  <script src="js/vendor/supabase.js"></script>
+  <script src="js/vendor/jspdf.umd.min.js"></script>
   <script src="../../js/main.js"></script>
   <script src="js/templates.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/native.js"></script>
+  <script src="js/store.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

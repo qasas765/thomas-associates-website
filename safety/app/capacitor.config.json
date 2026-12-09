@@ -1,0 +1,30 @@
+{
+  "appId": "com.thomasassociatesllc.safetymanagement",
+  "appName": "Safety Management",
+  "webDir": "www",
+  "backgroundColor": "#0A2540",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0A2540"
+  },
+  "ios": {
+    "backgroundColor": "#0A2540",
+    "contentInset": "automatic"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0A2540",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": true,
+      "splashImmersive": true
+    },
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#0A2540"
+    }
+  }
+}
