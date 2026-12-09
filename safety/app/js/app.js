@@ -17,7 +17,11 @@
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.companies)) return s;
+      if (s && Array.isArray(s.companies)) {
+        s.companies = s.companies.filter(function (c) { return !c.isExample; });
+        if (!s.companies.some(function (c) { return c.id === s.activeId; })) s.activeId = null;
+        return s;
+      }
     } catch (e) { /* ignore */ }
     return blank();
   }
@@ -173,7 +177,6 @@
     switcher.innerHTML = '<option value="">Companies…</option>' + state.companies.map(function (x) {
       return '<option value="' + x.id + '"' + (x.id === state.activeId && route !== "start" ? " selected" : "") + ">" + esc(x.name || "Unnamed company") + (x.isExample ? " (example)" : "") + "</option>";
     }).join("") + '<option value="__new">+ Start with a new company</option><option value="__home">All companies</option>';
-    document.getElementById("example-banner").hidden = !(c && c.isExample && route !== "start");
   }
   switcher.addEventListener("change", function () {
     var v = switcher.value;
@@ -232,9 +235,8 @@
       "<h1>Set up a safety program for a company</h1>" +
       '<p class="lede">Start with the company profile, build its safety baseline, then run inspections, training, SDS, and corrective actions from one place. It works on a phone, tablet, or computer, and every form prints with signature lines.</p>' +
       '<div class="actions-row"><button class="btn btn-gold" data-act="new-co">Start with a new company</button>' +
-      '<button class="btn btn-ghost" data-act="load-example">Load example company</button>' +
       '<label class="btn btn-ghost file-btn">Restore a backup<input type="file" accept="application/json,.json" data-change="import" hidden></label></div>' +
-      '<p class="fine">The example company is made-up demo data so you can see how the app works. You can delete it anytime.</p></section>' +
+      '<p class="fine">Nothing is pre-filled. Every count starts at 0 until you add your own records.</p></section>' +
       '<section class="panel"><h2>How it works</h2><ol class="steps">' +
       "<li><strong>Company profile.</strong> Name, logo, address, and safety manager. Anything you skip shows as a placeholder like [Company Logo].</li>" +
       "<li><strong>Safety baseline.</strong> Type of work, sites, equipment, chemicals and SDS, and who needs which training.</li>" +
@@ -364,7 +366,7 @@
     return '<div class="co-head">' + logoHtml(c) + '<div><p class="eyebrow">Dashboard</p><h1>' + esc(companyName(c)) + '</h1><p class="muted">' + ph(c.address, "[Company Address]") + " · Safety manager: " + ph(c.safetyManager, "[Safety Manager]") + "</p></div></div>" +
       '<div class="kpis">' +
       card("#/actions", openA.length, "Open actions", pastA.length ? pastA.length + " past target date" : "None past target", pastA.length ? "bad" : openA.length ? "warn" : "ok") +
-      card("#/inspections", overdue.length, "Inspections due", overdue.length ? "Overdue or not started" : "All on schedule", overdue.length ? "bad" : "ok") +
+      card("#/inspections", overdue.filter(function (t) { return inspStatus(c, t).key === "bad"; }).length, "Inspections overdue", (overdue.filter(function (t) { return inspStatus(c, t).key === "due"; }).length) + " not started yet", overdue.some(function (t) { return inspStatus(c, t).key === "bad"; }) ? "bad" : "ok") +
       card("#/training", lapsed.length, "Training lapsed or missing", soon.length + " due within 30 days", lapsed.length ? "bad" : soon.length ? "warn" : "ok") +
       card("#/chemicals", noSds.length, "Chemicals missing SDS", c.chemicals.length + " chemicals listed", noSds.length ? "bad" : "ok") + "</div>" +
       (done < b.length ? '<section class="panel"><h2>Finish the safety baseline (' + done + " of " + b.length + ')</h2><ul class="checklist">' + b.map(function (x) {
@@ -372,10 +374,10 @@
       }).join("") + "</ul></section>" : "") +
       '<div class="two-col"><section class="panel"><h2>Inspections</h2><ul class="due-list">' + (due.length ? due.map(function (x) {
         return '<li><a href="#/inspect/' + x[0].id + '">' + esc(x[0].title) + "</a> " + badge(x[1].key, x[1].label) + "</li>";
-      }).join("") : "<li>All scheduled inspections are current.</li>") + "</ul></section>" +
+      }).join("") : "<li>No inspections have been recorded yet. Open Inspections to start your first one.</li>") + "</ul></section>" +
       '<section class="panel"><h2>Training needing attention</h2><ul class="due-list">' + (attn.length ? attn.slice(0, 12).map(function (x) {
         return "<li>" + esc(x[0].name) + " · " + esc(x[1].label) + " " + badge(x[2].key, x[2].label + (x[2].exp ? " " + fmt(x[2].exp) : "")) + "</li>";
-      }).join("") : "<li>No training is lapsed, missing, or due soon.</li>") + "</ul></section></div>" + deviceNote();
+      }).join("") : "<li>Nothing to show yet. Add people on the Training page to track training status.</li>") + "</ul></section></div>" + deviceNote();
   }
 
   /* ---------- inspections ---------- */
@@ -615,47 +617,6 @@
       '<section class="panel danger"><h2>Remove data</h2><p>Delete <strong>' + esc(companyName(c)) + '</strong> and all of its records from this device.</p><div class="actions-row"><button class="btn btn-ghost" data-act="rm-company">Delete this company</button><button class="btn btn-ghost" data-act="rm-all">Erase everything on this device</button></div></section>';
   }
 
-  /* ---------- example company (made-up demo data) ---------- */
-  function exampleCompany() {
-    var c = newCompany(), t = today();
-    c.isExample = true; c.name = "Example Company (Demo)"; c.address = "123 Example Street, Anytown, ST 00000"; c.phone = "(000) 000-0000";
-    c.safetyManager = "Example Safety Manager"; c.smEmail = "safety@example.com"; c.notes = "Made-up demo data. Not a real company.";
-    c.profiles = ["general", "forklift", "crane", "electrical", "construction"];
-    var s1 = { id: uid(), name: "Main Shop (example)", address: "123 Example Street", type: "Building / shop" };
-    var s2 = { id: uid(), name: "Field Job Site (example)", address: "Example Road", type: "Field / job site" };
-    c.sites = [s1, s2];
-    c.equipment = [
-      { id: uid(), name: "Forklift 1 (example)", type: "Forklift", serial: "EXAMPLE-0001", siteId: s1.id },
-      { id: uid(), name: "Overhead Crane 1 (example)", type: "Overhead crane / hoist", serial: "EXAMPLE-0002", siteId: s1.id },
-      { id: uid(), name: "Scissor Lift 1 (example)", type: "Aerial lift / MEWP", serial: "EXAMPLE-0003", siteId: s2.id },
-      { id: uid(), name: "Flammable Cabinet A (example)", type: "Flammable cabinet", serial: "", siteId: s1.id },
-      { id: uid(), name: "Eyewash Station 1 (example)", type: "Eyewash station", serial: "", siteId: s1.id }
-    ];
-    c.chemicals = [
-      { id: uid(), name: "Propane (LPG) forklift cylinders", manufacturer: "Example Supplier", location: "Outdoor cage", hazards: "Flammable gas", sdsOnFile: true, sdsDate: addMonths(t, -14) },
-      { id: uid(), name: "Isopropyl alcohol", manufacturer: "Example Supplier", location: "Flammable Cabinet A", hazards: "Flammable, eye irritant", sdsOnFile: true, sdsDate: addMonths(t, -8) },
-      { id: uid(), name: "Spray paint, aerosol", manufacturer: "Example Supplier", location: "Flammable Cabinet A", hazards: "Flammable aerosol", sdsOnFile: false, sdsDate: "" },
-      { id: uid(), name: "Hydraulic oil", manufacturer: "Example Supplier", location: "Maintenance shelf", hazards: "Combustible", sdsOnFile: true, sdsDate: addMonths(t, -20) }
-    ];
-    function person(name, role, site, tr) { return { id: uid(), name: name, role: role, siteId: site, training: tr }; }
-    c.people = [
-      person("Example Employee A", "Shop lead", s1.id, { hazcom: { required: true, date: addMonths(t, -3) }, forklift: { required: true, date: addDays(addMonths(t, -36), 20), evalDate: addDays(addMonths(t, -36), 20), trainer: "Example Trainer" }, crane: { required: true, date: addMonths(t, -4), evalDate: addMonths(t, -4) }, loto: { required: true, date: addMonths(t, -13) } }),
-      person("Example Employee B", "Electrician", s2.id, { hazcom: { required: true, date: addMonths(t, -6) }, nfpa70e: { required: true, date: addMonths(t, -10) }, loto: { required: true, date: addMonths(t, -2) }, mewp: { required: true, date: addMonths(t, -12), evalDate: addMonths(t, -12) }, fall: { required: true } }),
-      person("Example Employee C", "Field technician", s2.id, { hazcom: { required: true, date: addMonths(t, -13) }, fall: { required: true, date: addMonths(t, -5) }, silica: { required: true, date: addDays(addMonths(t, -12), 15) }, heat: { required: true } })
-    ];
-    var ft = tpl("forklift-daily"), res = {}, its = items(ft);
-    its.forEach(function (it) { res[it.id] = "pass"; });
-    res[its[4].id] = "fail";
-    var r = { id: uid(), templateId: ft.id, date: addDays(t, -1), created: new Date().toISOString(), siteId: s1.id, equipmentId: c.equipment[0].id, inspector: "Example Employee A", fields: { hours: "1234" }, results: res, itemNotes: {}, notes: "Example record.", inspectorSign: "", managerSign: "", managerName: "" };
-    r.itemNotes[its[4].id] = "Left fork heel worn. Tagged out of service until replaced.";
-    c.records = [r];
-    c.actions = [{ id: uid(), recordId: r.id, desc: ft.title + " (Forklift 1 (example)): " + its[4].text, note: r.itemNotes[its[4].id], opened: r.date, due: addDays(r.date, 14), owner: "Example Employee A", closed: "" }];
-    var fm = tpl("facility-monthly"), res2 = {}; items(fm).forEach(function (it) { res2[it.id] = "pass"; });
-    c.records.push({ id: uid(), templateId: fm.id, date: addDays(t, -40), created: new Date().toISOString(), siteId: s1.id, inspector: "Example Safety Manager", results: res2, itemNotes: {}, notes: "", inspectorSign: "", managerSign: "", managerName: "" });
-    c.incidents = [{ id: uid(), date: addDays(t, -9), type: "Near miss", person: "Example Employee C", siteId: s2.id, what: "Example: extension cord across a walkway caused a stumble. No injury.", fix: "Cord rerouted overhead." }];
-    return c;
-  }
-
   /* ---------- events ---------- */
   function saveProfileFrom(f) {
     var c = co(); ["name", "phone", "address", "safetyManager", "smEmail", "smPhone", "notes"].forEach(function (k) { c[k] = val(f, k); }); save();
@@ -669,9 +630,6 @@
   var ACT = {
     "new-co": function () { startNew(); },
     "open-co": function (el) { state.activeId = el.dataset.id; save(); go("#/dashboard"); },
-    "load-example": function () {
-      var c = exampleCompany(); state.companies.push(c); state.activeId = c.id; save(); toast("Example company loaded. It is made-up demo data."); go("#/dashboard");
-    },
     "rm-logo": function () { co().logo = ""; save(); rerender(); },
     rm: function (el) {
       var list = co()[el.dataset.list]; if (!confirm("Remove this item?")) return;
