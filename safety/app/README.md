@@ -82,7 +82,15 @@ Until both values are filled in, the page at `/safety/app/` still opens and stor
 - Viewers cannot write. Inspectors can edit records. Admins can invite, change roles, and delete the company.
 - Writes go through database functions that reject a change when someone else saved that same record first. The app keeps the server copy and lets the person put theirs back.
 - Photos and SDS files live in the private `safety-files` bucket. The path starts with the company id, and storage rules check membership.
-- Delete account removes the login. Companies where that person is the only member are deleted, including their files.
+- Delete account removes the login. Companies where that person is the only member are deleted. The app removes that company's photos and SDS files through the Storage API first, then the database function removes the rows. The database does not delete `storage.objects` directly, because hosted Supabase rejects that.
+
+## If you already ran the first migration
+
+Hosted Supabase returns HTTP 403, "Direct deletion from storage tables is not allowed," from Delete account and Delete company. Run this second file in the SQL editor the same way as the first. It only replaces those two functions:
+
+`supabase/safety/migrations/20261209180000_delete_without_storage_sql.sql`
+
+Then deploy the app that calls the Storage API before those functions. It is safe to run the file more than once.
 
 ## If account deletion fails after you run the SQL
 

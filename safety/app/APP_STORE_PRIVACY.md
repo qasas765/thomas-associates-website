@@ -58,7 +58,7 @@ The exact sentences are in the iOS project's Info.plist (`NSCameraUsageDescripti
 
 ## Account deletion
 
-App Store rule 5.1.1(v) requires deletion inside the app. It is **Account → Delete account**. The person types DELETE. The database function `safety.delete_my_account` removes the login and, when they are the only member, that company's records and files.
+App Store rule 5.1.1(v) requires deletion inside the app. It is **Account → Delete account**. The person types DELETE. The app removes photos and SDS files for every company where that person is the only member, using their own sign-in. Then `safety.delete_my_account` removes the login and those company records. Companies that still have other people are left in place, and the person loses access.
 
 ## Kids
 
