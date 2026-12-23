@@ -476,10 +476,14 @@
   /* ---------- print sheets ---------- */
   function sheetHead(c, title, code, sub) {
     return '<header class="sheet-head"><div class="sheet-logo">' + (c.logo ? '<img src="' + c.logo + '" alt="">' : '<div class="logo-ph print">[Company Logo]</div>') + "</div>" +
-      '<div class="sheet-co"><div class="sheet-name">' + esc(companyName(c)) + "</div><div>" + (c.address ? esc(c.address) : "[Company Address]") + "</div></div>" +
-      '<div class="sheet-title"><div class="t">' + esc(title) + "</div><div>" + esc(code || "") + (sub ? " · " + esc(sub) : "") + "</div></div></header>";
+      '<div class="sheet-co"><div class="sheet-kicker">Safety Management</div><div class="sheet-name">' + esc(companyName(c)) + "</div><div class=\"sheet-addr\">" + (c.address ? esc(c.address) : "[Company Address]") + "</div></div>" +
+      '<div class="sheet-title"><div class="t">' + esc(title) + "</div><div class=\"sheet-code\">" + esc(code || "") + (sub ? " · " + esc(sub) : "") + "</div></div></header>";
   }
-  function sheetFoot(code) { return '<footer class="sheet-foot">' + esc(code || "") + " · Printed " + fmt(today()) + " · Safety Management by Thomas Associates LLC</footer>"; }
+  function sheetFoot(code) { return '<footer class="sheet-foot"><span>' + esc(code || "") + "</span><span>Printed " + fmt(today()) + "</span><span>Safety Management by Thomas Associates LLC</span></footer>"; }
+  function sheetClose(inner, code) { return '<div class="sheet-close">' + inner + sheetFoot(code) + "</div>"; }
+  function sheetDoc(head, body) {
+    return '<article class="sheet"><table class="sheet-frame"><thead><tr><td>' + head + '</td></tr></thead><tbody><tr><td><div class="sheet-body">' + body + "</div></td></tr></tbody></table></article>";
+  }
   function signBlock(inspector, insSign, insDate, manager, mgrSign, mgrDate, leftTitle) {
     function col(title, name, sig, date) {
       return '<div class="sb"><div class="sb-title">' + title + '</div><div class="sb-line"><span>Printed name</span><b>' + esc(name || "") + '</b></div><div class="sb-line sig"><span>Signature</span><b>' + (sig ? '<img src="' + sig + '" alt="signature">' : "") + '</b></div><div class="sb-line"><span>Date</span><b>' + esc(date ? fmt(date) : "") + "</b></div></div>";
@@ -506,19 +510,23 @@
       for (k = 0; k < n; k++) jrows += '<tr class="tall"><td class="c-n">' + (k + 1) + "</td><td>" + esc(jr[k] ? jr[k].step : "") + "</td><td>" + esc(jr[k] ? jr[k].hazard : "") + "</td><td>" + esc(jr[k] ? jr[k].control : "") + "</td></tr>";
       for (k = 0; k < Math.max(6, crew.length); k++) crows += '<tr class="tall"><td class="c-n">' + (k + 1) + "</td><td>" + esc(crew[k] || "") + '</td><td class="sig-cell"></td></tr>';
       jsa = '<table class="sheet-table jsa"><thead><tr><th class="c-n">#</th><th>Job step</th><th>Hazards</th><th>Controls</th></tr></thead><tbody>' + jrows + "</tbody></table>" +
-        '<table class="sheet-table"><thead><tr><th class="c-n">#</th><th>Crew member (print)</th><th>Signature (I reviewed this JSA)</th></tr></thead><tbody>' + crows + "</tbody></table>";
+        '<table class="sheet-table sheet-keep"><thead><tr><th class="c-n">#</th><th>Crew member (print)</th><th>Signature (I reviewed this JSA)</th></tr></thead><tbody>' + crows + "</tbody></table>";
     }
-    return '<article class="sheet">' + sheetHead(c, t.title, t.code, freqLabel(t.freq)) +
+    return sheetDoc(
+      sheetHead(c, t.title, t.code, freqLabel(t.freq)),
       '<div class="sheet-info">' + info.map(function (x) { return "<div><span>" + esc(x[0]) + "</span><b>" + esc(x[1] || "") + "</b></div>"; }).join("") + "</div>" + warn +
       '<p class="sheet-intro">' + esc(t.intro) + "</p>" +
       '<table class="sheet-table"><thead><tr><th class="c-n">#</th><th>Item</th><th class="c-x">Pass</th><th class="c-x">Fail</th><th class="c-x">N/A</th></tr></thead><tbody>' + rows + "</tbody></table>" + jsa +
       '<div class="sheet-notes"><span>Notes / corrective actions</span><div class="notes-box">' + esc(r ? r.notes : "") + "</div></div>" +
-      signBlock(r ? r.inspector : "", r ? r.inspectorSign : "", r ? r.date : "", r ? (r.managerName || "") : (c.safetyManager || ""), r ? r.managerSign : "", r ? r.managerDate : "", t.leftSign) +
-      '<div class="sheet-refs"><span>References</span><ul>' + t.refs.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><p class="sheet-edition">' + esc(REF_NOTE) + "</p></div>" +
-      sheetFoot(t.code) + "</article>";
+      sheetClose(
+        signBlock(r ? r.inspector : "", r ? r.inspectorSign : "", r ? r.date : "", r ? (r.managerName || "") : (c.safetyManager || ""), r ? r.managerSign : "", r ? r.managerDate : "", t.leftSign) +
+        '<div class="sheet-refs"><span>References</span><ul>' + t.refs.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><p class="sheet-edition">' + esc(REF_NOTE) + "</p></div>",
+        t.code
+      )
+    );
   }
   function printBar(back, extra) {
-    return '<div class="print-bar no-print"><a class="btn btn-ghost btn-sm" href="' + back + '">Back</a><button class="btn btn-navy btn-sm" data-act="print">Print</button>' + (extra || "") + '<span class="muted">Prints on US Letter at 12 pt with signature lines.</span></div>';
+    return '<div class="print-bar no-print"><a class="btn btn-ghost btn-sm" href="' + back + '">Back</a><button class="btn btn-navy btn-sm" data-act="print">Print</button>' + (extra || "") + '<span class="muted">Prints on US Letter with signature lines.</span></div>';
   }
   function vBlank(c, t) { if (!t) return "<h1>Form not found</h1>"; return '<h1 class="visually-hidden">' + esc(t.title) + " (blank)</h1>" + printBar("#/inspections") + inspSheet(c, t, null); }
   function vRecord(c, r) {
@@ -567,10 +575,13 @@
     }).join("");
     for (var i = 0; i < 4; i++) rows += "<tr><td>&nbsp;</td><td></td>" + (p.eval ? "<td></td>" : "") + '<td></td><td></td><td></td>' + (p.siteField ? "<td></td>" : "") + '<td class="sig-cell"></td></tr>';
     var code = "TRN-" + p.id.toUpperCase();
-    return '<h1 class="visually-hidden">' + esc(p.label) + " roster</h1>" + printBar("#/training") + '<article class="sheet">' + sheetHead(c, p.label + " Training Roster", code, (p.once ? "One-time training" : "Interval " + interval(c, p) + " months")) +
+    var rosterTitle = /training$/i.test(p.label) ? p.label + " Roster" : p.label + " Training Roster";
+    return '<h1 class="visually-hidden">' + esc(p.label) + " roster</h1>" + printBar("#/training") + sheetDoc(
+      sheetHead(c, rosterTitle, code, (p.once ? "One-time training" : "Interval " + interval(c, p) + " months")),
       '<p class="sheet-intro">' + esc(p.ref) + "</p>" +
       '<table class="sheet-table"><thead><tr><th>Name</th><th>Trained</th>' + (p.eval ? "<th>Evaluated</th>" : "") + "<th>Expires</th><th>Status</th><th>Trainer</th>" + (p.siteField ? "<th>Customer / site</th>" : "") + "<th>Employee signature</th></tr></thead><tbody>" + rows + "</tbody></table>" +
-      signBlock("", "", "", c.safetyManager, "", "", "Trained / Evaluated By") + sheetFoot(code) + "</article>";
+      sheetClose(signBlock("", "", "", c.safetyManager, "", "", "Trained / Evaluated By"), code)
+    );
   }
 
   /* ---------- equipment / chemicals ---------- */
@@ -585,10 +596,12 @@
     var rows = c.chemicals.map(function (x, i) {
       return '<tr><td class="c-n">' + (i + 1) + "</td><td>" + esc(x.name) + "</td><td>" + esc(x.manufacturer || "") + "</td><td>" + esc(x.location || "") + "</td><td>" + esc(x.hazards || "") + "</td><td>" + (x.sdsOnFile ? "Yes" : "No") + "</td><td>" + fmt(x.sdsDate) + "</td></tr>";
     }).join("") || '<tr><td colspan="7">No chemicals listed.</td></tr>';
-    return '<h1 class="visually-hidden">SDS index</h1>' + printBar("#/chemicals") + '<article class="sheet">' + sheetHead(c, "Hazardous Chemical List and SDS Index", "HAZCOM-01", "29 CFR 1910.1200(e)(1)(i)") +
+    return '<h1 class="visually-hidden">SDS index</h1>' + printBar("#/chemicals") + sheetDoc(
+      sheetHead(c, "Hazardous Chemical List and SDS Index", "HAZCOM-01", "29 CFR 1910.1200(e)(1)(i)"),
       '<table class="sheet-table"><thead><tr><th class="c-n">#</th><th>Product</th><th>Manufacturer</th><th>Location</th><th>Hazards</th><th>SDS on file</th><th>SDS rev.</th></tr></thead><tbody>' + rows + "</tbody></table>" +
       '<p class="sheet-intro">New hazardous chemicals: request the SDS from the supplier and send it to the safety manager before the product is used.</p>' +
-      signBlock("", "", "", c.safetyManager, "", "", "Reviewed By") + sheetFoot("HAZCOM-01") + "</article>";
+      sheetClose(signBlock("", "", "", c.safetyManager, "", "", "Reviewed By"), "HAZCOM-01")
+    );
   }
 
   /* ---------- actions ---------- */
@@ -608,9 +621,11 @@
     var rows = c.actions.filter(function (a) { return !a.closed; }).map(function (a, i) {
       return '<tr><td class="c-n">' + (i + 1) + "</td><td>" + fmt(a.opened) + "</td><td>" + esc(a.desc) + "</td><td>" + esc(a.owner || "") + "</td><td>" + fmt(a.due) + '</td><td class="sig-cell"></td></tr>';
     }).join("") || '<tr><td colspan="6">No open actions.</td></tr>';
-    return '<h1 class="visually-hidden">Open actions</h1>' + printBar("#/actions") + '<article class="sheet">' + sheetHead(c, "Open Corrective Actions", "CA-01", fmt(today())) +
+    return '<h1 class="visually-hidden">Open actions</h1>' + printBar("#/actions") + sheetDoc(
+      sheetHead(c, "Open Corrective Actions", "CA-01", fmt(today())),
       '<table class="sheet-table"><thead><tr><th class="c-n">#</th><th>Opened</th><th>Finding</th><th>Owner</th><th>Target</th><th>Closed (date / initials)</th></tr></thead><tbody>' + rows + "</tbody></table>" +
-      signBlock("", "", "", c.safetyManager, "", "", "Prepared By") + sheetFoot("CA-01") + "</article>";
+      sheetClose(signBlock("", "", "", c.safetyManager, "", "", "Prepared By"), "CA-01")
+    );
   }
 
   /* ---------- incidents ---------- */
@@ -1006,7 +1021,7 @@
   function photoGallery(c, parentType, parentId) {
     var list = (c.photos || []).filter(function (p) { return p.parentType === parentType && p.parentId === parentId; });
     if (!list.length) return "";
-    return '<div class="photo-gallery">' + list.map(function (p) {
+    return '<div class="photo-gallery no-print">' + list.map(function (p) {
       return '<figure><img class="thumb" alt="Attached photo" data-file="' + esc(p.id) + '" data-company="' + esc(c.id) + '" src=""><figcaption class="fine">' + esc(p.caption || "Photo") + "</figcaption></figure>";
     }).join("") + "</div>";
   }

@@ -1,6 +1,6 @@
 /* Caches the Safety Management app shell so an inspection page can open
    again with no signal. API calls are not cached. */
-var CACHE = "safety-management-shell-v1";
+var CACHE = "safety-management-shell-v2";
 var SHELL = [
   "./",
   "./index.html",
